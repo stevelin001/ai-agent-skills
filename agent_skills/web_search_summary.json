@@ -1,0 +1,21 @@
+{
+  "name": "WebSearchSummary",
+  "description": "一个用于查找最新信息并生成摘要的专业技能。在回答需要实时数据、最新事实或外部知识的问题时，应该首先使用此技能。",
+  "instructions": [
+    "第一步：分析用户请求，提取关键的搜索关键词。",
+    "第二步：使用绑定的 'prime_search_tool' 调用其提供的搜索功能，并传入提取的关键词。",
+    "第三步：仔细阅读搜索工具返回的结果。",
+    "第四步：根据搜索结果，以清晰简洁的方式，为用户生成一个摘要或直接的答案。",
+    "注意：当用户询问任何需要最新信息的时事或事实性问题时，务必使用此技能。"
+  ],
+  "bindings": {
+    "tools": [
+      {
+        "name": "prime_search_tool",
+        "description": "连接到 Web-search-prime MCP Server，用于执行实时网络搜索。",
+        "mcp_uri": "https://open.bigmodel.cn/api/mcp/web_search_prime/mcp",
+        "tool_name": "search"  // 假设 Web-search-prime 提供的工具名称是 'search'
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "bindings": {
+    "tools": [
+      {
+        "name": "prime_search_tool",
+        "description": "连接到 Web-search-prime MCP Server，用于执行实时网络搜索。",
+        "mcp_uri": "https://open.bigmodel.cn/api/mcp/web_search_prime/mcp",
+        "tool_name": "search" 
+      }
+    ]
+  }
+}

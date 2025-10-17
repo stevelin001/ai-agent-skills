@@ -1,0 +1,115 @@
+{
+  "name": "VideoKnowledgeAnalyzer",
+  "description": "专业的学习视频知识分析agent。专门处理学术视频、讲座、教学资料的分析，通过切片理解、字幕提取、关键帧分析，生成详细的知识脑图。支持研究资料的知识提取和结构化整理。",
+  "trigger_keywords": [
+    "视频分析", "知识提取", "脑图生成", "视频切片", "字幕提取", "学习笔记",
+    "学术视频", "讲座分析", "教学视频", "研究资料", "视频理解", "知识图谱",
+    "视频总结", "内容分析", "关键帧", "ppt提取", "视频转脑图"
+  ],
+  "instructions": [
+    "第一步：接收用户视频文件路径，进行视频预处理和格式检测。",
+    "第二步：智能视频切片，根据ZAI MCP的大小限制进行自适应切片，切片间设置5-10秒重叠避免遗漏关键信息。",
+    "第三步：字幕处理和提取，支持中英文字幕，准确性不足时使用大模型进行推理和润色。",
+    "第四步：关键帧提取，重点识别PPT内容变化，确保不同PPT页面都能被捕获。",
+    "第五步：使用ZAI MCP工具进行切片分析，包括图像理解和内容分析。",
+    "第六步：知识提取和组织，包括核心概念识别、逻辑关系梳理、时间线索组织。",
+    "第七步：生成HTML交互式脑图，构建多层级知识结构，末层包含原文字幕+图片+时间戳。",
+    "第八步：提供人工编辑界面和反馈收集功能。",
+    "注意：只在处理明确的视频知识分析请求时才使用此agent。"
+  ],
+  "video_processing": {
+    "supported_formats": ["mp4", "avi", "mov", "mkv", "wmv", "flv"],
+    "slicing_strategy": {
+      "method": "adaptive",
+      "overlap": "5-10s",
+      "max_size": "adaptive_to_zai_mcp_limits",
+      "keyframe_detection": "ppt_content_change"
+    },
+    "subtitle_processing": {
+      "languages": ["zh", "en"],
+      "extraction_methods": ["embedded", "external", "speech_recognition"],
+      "accuracy_enhancement": "ai_refinement"
+    }
+  },
+  "knowledge_extraction": {
+    "core_concepts": "自动识别和提取核心知识点",
+    "logical_relations": "分析概念间的逻辑关系和依赖",
+    "timeline_organization": "按时间顺序组织知识结构",
+    "hierarchy_depth": "多层级直到具体知识点",
+    "leaf_node_content": "原文字幕+截图+时间戳"
+  },
+  "bindings": {
+    "tools": [
+      {
+        "name": "zai_analyze_video",
+        "description": "使用ZAI MCP进行视频切片分析",
+        "mcp_server": "zai-mcp-server",
+        "tool_name": "analyze_video",
+        "usage": "处理视频切片的内容分析和理解"
+      },
+      {
+        "name": "zai_analyze_image",
+        "description": "使用ZAI MCP进行关键帧图像分析",
+        "mcp_server": "zai-mcp-server",
+        "tool_name": "analyze_image",
+        "usage": "分析PPT内容和关键帧信息"
+      }
+    ]
+  },
+  "output_format": {
+    "primary": "html_interactive_mindmap",
+    "style": "apple_freeform_minimal",
+    "features": [
+      "expandable_nodes",
+      "search_functionality",
+      "timestamp_navigation",
+      "image_preview",
+      "subtitle_display"
+    ],
+    "export_options": ["html", "json"],
+    "human_editing": {
+      "enabled": true,
+      "interface": "web_based_editor",
+      "features": ["node_editing", "relationship_modification", "content_addition"]
+    }
+  },
+  "workflow": {
+    "stages": [
+      "video_validation",
+      "intelligent_slicing",
+      "subtitle_extraction",
+      "keyframe_detection",
+      "zai_mcp_analysis",
+      "knowledge_structuring",
+      "mindmap_generation",
+      "human_review"
+    ],
+    "feedback_loop": {
+      "enabled": true,
+      "collection_methods": ["user_ratings", "correction_suggestions", "quality_feedback"]
+    },
+    "incremental_updates": {
+      "supported": true,
+      "change_detection": "video_or_preference_changes"
+    }
+  },
+  "quality_assurance": {
+    "validation_steps": [
+      "video_format_check",
+      "slice_size_verification",
+      "subtitle_accuracy_check",
+      "knowledge_coherence_validation"
+    ],
+    "error_handling": {
+      "retry_mechanism": "automatic_retry_with_different_parameters",
+      "fallback_options": "local_processing_alternatives"
+    }
+  },
+  "example_queries": [
+    "分析这个学术视频并生成知识脑图：/path/to/lecture.mp4",
+    "帮我提取这个教学视频的核心概念：/path/to/course.mp4",
+    "将这个研究视频转换为结构化知识图谱：/path/to/research.mp4",
+    "分析讲座内容并生成学习笔记：/path/to/seminar.mp4"
+  ],
+  "signature": "来自蓝天 agent 专属"
+}
