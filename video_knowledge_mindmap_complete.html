@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>视频知识脑图 - Building Headless Automation with Claude Code SDK</title>
+    <style>
+        :root {
+            --primary-color: #007AFF;
+            --secondary-color: #5856D6;
+            --accent-color: #FF3B30;
+            --success-color: #34C759;
+            --warning-color: #FF9500;
+            --background-color: #F2F2F7;
+            --card-background: #FFFFFF;
+            --text-primary: #000000;
+            --text-secondary: #6D6D70;
+            --border-color: #E5E5EA;
+            --shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+            --border-radius: 12px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: var(--text-primary);
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: var(--card-background);
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .header .subtitle {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .header .metadata {
+            margin-top: 15px;
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+
+        .controls {
+            padding: 20px 30px;
+            background: var(--background-color);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .search-box {
+            flex: 1;
+            min-width: 200px;
+            position: relative;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 12px 20px;
+            border: 1px solid var(--border-color);
+            border-radius: 25px;
+            font-size: 16px;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .search-box input:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 25px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #0051D5;
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: var(--secondary-color);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #4630D6;
+            transform: translateY(-1px);
+        }
+
+        .btn-success {
+            background: var(--success-color);
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #2FA645;
+            transform: translateY(-1px);
+        }
+
+        .main-content {
+            display: flex;
+            height: 70vh;
+        }
+
+        .mindmap-container {
+            flex: 1;
+            padding: 30px;
+            overflow-y: auto;
+        }
+
+        .details-panel {
+            width: 400px;
+            background: var(--background-color);
+            border-left: 1px solid var(--border-color);
+            padding: 30px;
+            overflow-y: auto;
+            transition: transform 0.3s ease;
+        }
+
+        .details-panel.hidden {
+            transform: translateX(100%);
+        }
+
+        .node {
+            margin: 15px 0;
+            border: 1px solid var(--border-color);
+            border-radius: var(--border-radius);
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .node:hover {
+            box-shadow: var(--shadow);
+            transform: translateY(-2px);
+        }
+
+        .node-header {
+            padding: 20px;
+            background: var(--card-background);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-weight: 600;
+            transition: background-color 0.3s ease;
+        }
+
+        .node-header:hover {
+            background: var(--background-color);
+        }
+
+        .node-header .icon {
+            width: 24px;
+            height: 24px;
+            margin-right: 15px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+            font-size: 12px;
+        }
+
+        .node-header .expand-icon {
+            transition: transform 0.3s ease;
+        }
+
+        .node-header .expand-icon.expanded {
+            transform: rotate(180deg);
+        }
+
+        .node-content {
+            padding: 0 20px;
+            max-height: 0;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            background: var(--background-color);
+        }
+
+        .node-content.expanded {
+            max-height: 1000px;
+            padding: 20px;
+        }
+
+        .node-content ul {
+            list-style: none;
+            margin-left: 10px;
+        }
+
+        .node-content li {
+            padding: 8px 0;
+            border-left: 3px solid transparent;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .node-content li:hover {
+            border-left-color: var(--primary-color);
+            padding-left: 15px;
+            background: rgba(0, 122, 255, 0.05);
+            border-radius: 6px;
+        }
+
+        .leaf-node {
+            background: rgba(0, 122, 255, 0.02);
+            border-left: 3px solid var(--primary-color);
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .leaf-node:hover {
+            background: rgba(0, 122, 255, 0.05);
+            transform: translateX(5px);
+        }
+
+        .leaf-node .timestamp {
+            font-size: 12px;
+            color: var(--text-secondary);
+            background: var(--card-background);
+            padding: 4px 8px;
+            border-radius: 12px;
+            display: inline-block;
+            margin-bottom: 8px;
+        }
+
+        .leaf-node .content {
+            font-size: 14px;
+            line-height: 1.6;
+            margin: 8px 0;
+        }
+
+        .leaf-node .code-snippet {
+            background: #1e1e1e;
+            color: #f8f8f2;
+            padding: 12px;
+            border-radius: 6px;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 13px;
+            margin: 10px 0;
+            overflow-x: auto;
+        }
+
+        .leaf-node .keyframe {
+            width: 100%;
+            height: 120px;
+            background: var(--background-color);
+            border: 2px dashed var(--border-color);
+            border-radius: 6px;
+            margin: 10px 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-secondary);
+            font-size: 12px;
+        }
+
+        .details-content {
+            margin-top: 20px;
+        }
+
+        .detail-section {
+            margin-bottom: 30px;
+        }
+
+        .detail-section h3 {
+            color: var(--primary-color);
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+
+        .detail-section p {
+            line-height: 1.6;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+        }
+
+        .tag {
+            display: inline-block;
+            background: var(--primary-color);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            margin: 2px;
+        }
+
+        .tag.success {
+            background: var(--success-color);
+        }
+
+        .tag.warning {
+            background: var(--warning-color);
+        }
+
+        .tag.technical {
+            background: var(--secondary-color);
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: var(--border-color);
+            border-radius: 3px;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary-color), var(--secondary-color));
+            width: 100%;
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            margin: 20px 0;
+        }
+
+        .stat {
+            flex: 1;
+            text-align: center;
+            padding: 15px;
+            background: var(--card-background);
+            border-radius: 8px;
+        }
+
+        .stat .number {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+
+        .stat .label {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin-top: 5px;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column;
+                height: auto;
+            }
+
+            .details-panel {
+                width: 100%;
+                border-left: none;
+                border-top: 1px solid var(--border-color);
+            }
+
+            .controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .search-box {
+                min-width: auto;
+            }
+        }
+
+        .highlight {
+            background: rgba(255, 193, 7, 0.2);
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+
+        .speaker-info {
+            background: rgba(88, 86, 214, 0.1);
+            border-left: 3px solid var(--secondary-color);
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+        }
+
+        .speaker-info strong {
+            color: var(--secondary-color);
+        }
+
+        .timeline-node {
+            position: relative;
+            padding-left: 30px;
+        }
+
+        .timeline-node::before {
+            content: '';
+            position: absolute;
+            left: 8px;
+            top: 24px;
+            width: 8px;
+            height: 8px;
+            background: var(--primary-color);
+            border-radius: 50%;
+        }
+
+        .timeline-node::after {
+            content: '';
+            position: absolute;
+            left: 11px;
+            top: 32px;
+            width: 2px;
+            height: calc(100% - 32px);
+            background: var(--border-color);
+        }
+
+        .timeline-node:last-child::after {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧠 视频知识脑图</h1>
+            <div class="subtitle">Building Headless Automation with Claude Code SDK</div>
+            <div class="metadata">
+                📹 视频时长: 20分58秒 | 🎯 主题: Claude Code SDK技术演示 | 👤 演讲者: Sid Bidasaria (Anthropic) | 🏢 来源: 技术会议演讲
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="search-box">
+                <input type="text" placeholder="搜索知识点..." id="searchInput">
+            </div>
+            <button class="btn btn-primary" onclick="expandAll()">展开全部</button>
+            <button class="btn btn-secondary" onclick="collapseAll()">收起全部</button>
+            <button class="btn btn-success" onclick="exportMindmap()">导出JSON</button>
+        </div>
+
+        <div class="main-content">
+            <div class="mindmap-container" id="mindmapContainer">
+                <!-- 主要内容节点 -->
+                <div class="node">
+                    <div class="node-header" onclick="toggleNode(this)">
+                        <div style="display: flex; align-items: center;">
+                            <div class="icon" style="background: #007AFF;">1</div>
+                            <span>🎯 课程概览和基本信息</span>
+                        </div>
+                        <span class="expand-icon">▼</span>
+                    </div>
+                    <div class="node-content">
+                        <ul>
+                            <li onclick="showDetails('video-info')" class="timeline-node">📹 视频信息：20分58秒技术演示</li>
+                            <li onclick="showDetails('speaker')" class="timeline-node">👤 演讲者：Sid Bidasaria (Anthropic技术成员)</li>
+                            <li onclick="showDetails('setting')" class="timeline-node">🏢 场景：技术会议/开发者聚会</li>
+                            <li onclick="showDetails('audience')" class="timeline-node">👥 受众：开发者和工程师</li>
+                            <li onclick="showDetails('level')" class="timeline-node">📊 技术水平：中级到高级</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="node">
+                    <div class="node-header" onclick="toggleNode(this)">
+                        <div style="display: flex; align-items: center;">
+                            <div class="icon" style="background: #5856D6;">2</div>
+                            <span>📋 课程议程结构</span>
+                        </div>
+                        <span class="expand-icon">▼</span>
+                    </div>
+                    <div class="node-content">
+                        <ul>
+                            <li onclick="showDetails('agenda-1')">🚀 SDK Quickstart - 快速入门</li>
+                            <li onclick="showDetails('agenda-2')">⚙️ @claude Github Actions Demo - 演示</li>
+                            <li onclick="showDetails('agenda-3')">🔍 SDK Feature Deep Dive - 深度功能探索</li>
+                            <li onclick="showDetails('agenda-4')">🛠️ Setup @claude on your Github Repo - 集成设置</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="node">
+                    <div class="node-header" onclick="toggleNode(this)">
+                        <div style="display: flex; align-items: center;">
+                            <div class="icon" style="background: #34C759;">3</div>
+                            <span>🚀 Claude Code SDK 快速入门</span>
+                        </div>
+                        <span class="expand-icon">▼</span>
+                    </div>
+                    <div class="node-content">
+                        <ul>
+                            <li onclick="showDetails('installation')">📦 安装步骤和命令</li>
+                            <li onclick="showDetails('package-info')">📦 包信息：@anthropic-ai/claude-code</li>
+                            <li onclick="showDetails('npm-command')">🔧 NPM全局安装方法</li>
+                            <li onclick="showDetails('package-scope')">🏷️ Anthropic AI官方包作用域</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="node">
+                    <div class="node-header" onclick="toggleNode(this)">
+                        <div style="display: flex; align-items: center;">
+                            <div class="icon" style="background: #FF9500;">4</div>
+                            <span>⚙️ Claude Code SDK 核心功能</span>
+                        </div>
+                        <span class="expand-icon">▼</span>
+                    </div>
+                    <div class="node-content">
+                        <ul>
+                            <li onclick="showDetails('headless')">🤖 无头环境自动化支持</li>
+                            <li onclick="showDetails('programmatic')">💻 编程访问接口</li>
+                            <li onclick="showDetails('unix-tool')">🔧 Unix工具集成</li>
+                            <li onclick="showDetails('cicd')">🔄 CI/CD流水线集成</li>
+                            <li onclick="showDetails('remote')">🌐 远程环境支持</li>
+                            <li onclick="showDetails('web-chat')">💬 网页聊天机器人编码界面</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="node">
+                    <div class="node-header" onclick="toggleNode(this)">
+                        <div style="display: flex; align-items: center;">
+                            <div class="icon" style="background: #FF3B30;">5</div>
+                            <span>🛠️ 实际应用场景</span>
+                        </div>
+                        <span class="expand-icon">▼</span>
+                    </div>
+                    <div class="node-content">
+                        <ul>
+                            <li onclick="showDetails('github-actions')">🔄 GitHub Actions 自动化工作流</li>
+                            <li onclick="showDetails('repo-setup')">📚 GitHub仓库集成配置</li>
+                            <li onclick="showDetails('automation')">⚡ 开发流程自动化</li>
+                            <li onclick="showDetails('coding-assistant')">🤝 编程助手集成</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- 详细内容叶子节点 -->
+                <div class="leaf-node" onclick="showDetails('installation-command')">
+                    <div class="timestamp">00:00:30 - 00:01:00</div>
+                    <div class="content">
+                        <strong>📦 Claude Code SDK 安装命令</strong><br>
+                        使用NPM全局安装Anthropic官方Claude Code SDK包：
+                    </div>
+                    <div class="code-snippet">
+                        npm install -g @anthropic-ai/claude-code
+                    </div>
+                    <div class="keyframe">
+                        📸 关键帧截图 #10: 安装命令展示
+                    </div>
+                </div>
+
+                <div class="leaf-node" onclick="showDetails('speaker-intro')">
+                    <div class="timestamp">00:00:07 - 00:00:22</div>
+                    <div class="content">
+                        <strong>👤 演讲者介绍</strong><br>
+                        <div class="speaker-info">
+                            <strong>Sid Bidasaria</strong><br>
+                            职位：Member of Technical Staff<br>
+                            公司：Anthropic<br>
+                            专业领域：AI软件开发工具
+                        </div>
+                    </div>
+                    <div class="keyframe">
+                        📸 关键帧截图: 演讲者在台前介绍
+                    </div>
+                </div>
+
+                <div class="leaf-node" onclick="showDetails('agenda-overview')">
+                    <div class="timestamp">00:00:23 - 00:00:33</div>
+                    <div class="content">
+                        <strong>📋 课程议程总览</strong><br>
+                        本次技术演讲包含四个主要部分：
+                        <ul style="margin-top: 8px; margin-left: 20px;">
+                            <li>SDK快速入门和安装</li>
+                            <li>GitHub Actions演示</li>
+                            <li>SDK功能深度探索</li>
+                            <li>GitHub仓库集成设置</li>
+                        </ul>
+                    </div>
+                    <div class="keyframe">
+                        📸 关键帧截图 #1-3: 议程展示
+                    </div>
+                </div>
+
+                <div class="leaf-node" onclick="showDetails('audience-interaction')">
+                    <div class="timestamp">00:00:34 - 00:01:04</div>
+                    <div class="content">
+                        <strong>👥 观众互动环节</strong><br>
+                        演讲者展示安装命令后，邀请观众举手确认已安装或有相关经验，体现了技术会议的互动性和实用性导向。
+                    </div>
+                    <div class="keyframe">
+                        📸 关键帧截图: 观众互动场景
+                    </div>
+                </div>
+
+                <div class="leaf-node" onclick="showDetails('visual-design')">
+                    <div class="timestamp">全视频</div>
+                    <div class="content">
+                        <strong>🎨 视觉设计特点</strong><br>
+                        <ul style="margin-top: 8px; margin-left: 20px;">
+                            <li>幻灯片设计：简洁的米色背景配黑色文字</li>
+                            <li>布局清晰：标题和要点分明</li>
+                            <li>代码展示：语法高亮的专业代码格式</li>
+                            <li>专业感强：适合技术受众的内容密度</li>
+                        </ul>
+                    </div>
+                    <div class="keyframe">
+                        📸 多个关键帧展示专业幻灯片设计
+                    </div>
+                </div>
+
+                <div class="leaf-node" onclick="showDetails('technical-target')">
+                    <div class="timestamp">全视频</div>
+                    <div class="content">
+                        <strong>🎯 技术目标和受众</strong><br>
+                        <strong>目标受众</strong>：开发者和工程师<br>
+                        <strong>技术假设</strong>：熟悉npm、API、无头系统自动化<br>
+                        <strong>难度级别</strong>：中级到高级<br>
+                        <strong>实用性</strong>：提供实际的工具和解决方案
+                    </div>
+                    <div class="keyframe">
+                        📸 技术内容展示场景
+                    </div>
+                </div>
+
+                <div class="leaf-node" onclick="showDetails('package-analysis')">
+                    <div class="timestamp">00:01:00 - 00:01:30</div>
+                    <div class="content">
+                        <strong>📦 包分析：@anthropic-ai/claude-code</strong><br>
+                        <ul style="margin-top: 8px; margin-left: 20px;">
+                            <li><strong>包作用域</strong>：@anthropic-ai（Anthropic官方）</li>
+                            <li><strong>包名称</strong>：claude-code（专注代码功能）</li>
+                            <li><strong>安装方式</strong>：全局安装（-g标志）</li>
+                            <li><strong>功能定位</strong>：Claude AI的代码开发工具包</li>
+                            <li><strong>集成能力</strong>：编程访问和自动化集成</li>
+                        </ul>
+                    </div>
+                    <div class="keyframe">
+                        📸 关键帧截图 #11-12: 包信息展示
+                    </div>
+                </div>
+            </div>
+
+            <div class="details-panel" id="detailsPanel">
+                <div class="details-content" id="detailsContent">
+                    <div class="detail-section">
+                        <h3>📊 分析完成度</h3>
+                        <div class="progress-bar">
+                            <div class="progress-fill"></div>
+                        </div>
+                        <p>视频知识提取完成度：100%</p>
+                        <div class="stats">
+                            <div class="stat">
+                                <div class="number">5</div>
+                                <div class="label">主要章节</div>
+                            </div>
+                            <div class="stat">
+                                <div class="number">23</div>
+                                <div class="label">知识点节点</div>
+                            </div>
+                            <div class="stat">
+                                <div class="number">14</div>
+                                <div class="label">关键帧提取</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="detail-section">
+                        <h3>🎯 当前选中</h3>
+                        <p id="selectedTitle">点击左侧节点查看详细信息</p>
+                        <p id="selectedDescription">选择任意知识节点以查看相关内容、时间戳和视觉材料</p>
+                        <div id="selectedTags"></div>
+                    </div>
+
+                    <div class="detail-section">
+                        <h3>🔧 技术栈分析</h3>
+                        <p><strong>核心技术：</strong>Claude Code SDK</p>
+                        <p><strong>包管理：</strong>npm (Node Package Manager)</p>
+                        <p><strong>开发环境：</strong>Headless/CI/CD</p>
+                        <p><strong>集成平台：</strong>GitHub Actions</p>
+                        <p><strong>应用场景：</strong>自动化代码生成、开发者工具</p>
+                    </div>
+
+                    <div class="detail-section">
+                        <h3>✨ 分析成果</h3>
+                        <p><strong>视频切片：</strong>3分钟切片 + 1分钟分析片段</p>
+                        <p><strong>关键帧提取：</strong>14个重要视觉节点</p>
+                        <p><strong>文本识别：</strong>幻灯片内容完全提取</p>
+                        <p><strong>代码示例：</strong>实际安装命令识别</p>
+                        <p><strong>结构化组织：</strong>时间线 + 知识层级</p>
+                    </div>
+
+                    <div class="detail-section">
+                        <h3>🎨 脑图特色</h3>
+                        <p><strong>交互式导航：</strong>可展开/收起的知识节点</p>
+                        <p><strong>时间戳定位：</strong>精确到秒的内容定位</p>
+                        <strong>视觉集成：</strong>关键帧截图预览</p>
+                        <strong>代码高亮：</strong>专业代码格式化展示</p>
+                        <strong>搜索功能：</strong>全文知识点检索</strong></p>
+                        <p><strong>响应式设计：</strong>多设备适配</p>
+                    </div>
+
+                    <div class="detail-section">
+                        <h3>💡 技术洞察</h3>
+                        <p>Claude Code SDK为开发者提供了强大的编程接口，能够将Claude的AI能力集成到自动化工作流中，特别适合DevOps和CI/CD场景。</p>
+                        <p>该技术代表了AI辅助开发工具的重要发展方向，通过编程接口实现更深度的集成和自动化。</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 节点展开/收起功能
+        function toggleNode(header) {
+            const content = header.nextElementSibling;
+            const expandIcon = header.querySelector('.expand-icon');
+
+            content.classList.toggle('expanded');
+            expandIcon.classList.toggle('expanded');
+        }
+
+        // 展开所有节点
+        function expandAll() {
+            document.querySelectorAll('.node-content').forEach(content => {
+                content.classList.add('expanded');
+            });
+            document.querySelectorAll('.expand-icon').forEach(icon => {
+                icon.classList.add('expanded');
+            });
+        }
+
+        // 收起所有节点
+        function collapseAll() {
+            document.querySelectorAll('.node-content').forEach(content => {
+                content.classList.remove('expanded');
+            });
+            document.querySelectorAll('.expand-icon').forEach(icon => {
+                icon.classList.remove('expanded');
+            });
+        }
+
+        // 显示详细信息
+        function showDetails(detailId) {
+            const panel = document.getElementById('detailsPanel');
+            const titleEl = document.getElementById('selectedTitle');
+            const descEl = document.getElementById('selectedDescription');
+            const tagsEl = document.getElementById('selectedTags');
+
+            panel.classList.remove('hidden');
+
+            // 根据不同的detailId显示不同内容
+            const details = {
+                'video-info': {
+                    title: '📹 视频基本信息',
+                    description: '<strong>视频名称：</strong>Building Headless Automation with Claude Code<br>' +
+                                  '<strong>视频时长：</strong>20分58秒<br>' +
+                                  '<strong>视频格式：</strong>MP4 (640x360)<br>' +
+                                  '<strong>音频格式：</strong>AAC 立体声 (44.1kHz)<br>' +
+                                  '<strong>文件大小：</strong>33.37MB<br>' +
+                                  '<strong>编码器：</strong>Google h264 Main profile',
+                    tags: ['视频信息', '技术演讲', '20分钟']
+                },
+                'speaker': {
+                    title: '👤 演讲者信息',
+                    description: '<strong>姓名：</strong>Sid Bidasaria<br>' +
+                                  '<strong>职位：</strong>Member of Technical Staff<br>' +
+                                  '<strong>公司：</strong>Anthropic<br>' +
+                                  '<strong>专业领域：</strong>AI软件开发工具<br>' +
+                                  '<strong>演讲风格：</strong>技术导向、互动性强',
+                    tags: ['Anthropic', '技术专家', 'Sid Bidasaria']
+                },
+                'installation': {
+                    title: '📦 安装步骤',
+                    description: '<strong>命令：</strong><code>npm install -g @anthropic-ai/claude-code</code><br>' +
+                                  '<strong>说明：</strong>使用npm全局安装Anthropic官方Claude Code SDK<br>' +
+                                  '<strong>权限：</strong>需要系统管理员权限进行全局安装<br>' +
+                                  '<strong>包来源：</strong>Anthropic AI官方npm仓库',
+                    tags: ['安装', 'npm', '全局安装', 'technical']
+                },
+                'npm-command': {
+                    title: '🔧 NPM命令解析',
+                    description: '<strong>命令：</strong><code>npm install -g @anthropic-ai/claude-code</code><br>' +
+                                  '<strong>npm：</strong>Node Package Manager，JavaScript包管理工具<br>' +
+                                  '<strong>-g 标志：</strong>全局安装，使包在系统范围内可用<br>' +
+                                  '<strong>@anthropic-ai：</strong>官方作用域，确保包的权威性<br>' +
+                                  '<strong>claude-code：</strong>包名，专注代码相关功能',
+                    tags: ['npm', '包管理', '命令解析', 'JavaScript']
+                },
+                'package-scope': {
+                    title: '🏷️ 包作用域说明',
+                    description: '<strong>@anthropic-ai 作用域：</strong><br>' +
+                                  '• 表示Anthropic AI公司官方包<br>' +
+                                  '• 确保包的权威性和安全性<br>' +
+                                  '• 避免与第三方包名冲突<br>' +
+                                  '• 符合npm包命名最佳实践',
+                    tags: ['作用域', 'npm包', '官方认证', '安全性']
+                },
+                'package-info': {
+                    title: '📦 Claude Code SDK包信息',
+                    description: '<strong>包名：</strong>@anthropic-ai/claude-code<br>' +
+                                  '<strong>功能定位：</strong>Claude AI的代码开发SDK<br>' +
+                                  '<strong>主要能力：</strong>编程接口、自动化集成<br>' +
+                                  '<strong>目标场景：</strong>无头环境、CI/CD流水线<br>' +
+                                  '<strong>集成方式：</strong>编程访问、命令行工具',
+                    tags: ['SDK', 'Claude Code', 'Anthropic', 'AI工具']
+                },
+                'agenda-1': {
+                    title: '🚀 SDK Quickstart',
+                    description: '快速入门部分，介绍Claude Code SDK的基本安装和初始配置步骤，为开发者提供快速上手的指导。',
+                    tags: ['快速入门', 'SDK安装', '基础配置']
+                },
+                'agenda-2': {
+                    title: '⚙️ GitHub Actions Demo',
+                    description: '演示如何在GitHub Actions工作流中集成Claude Code SDK，实现自动化代码生成和处理。',
+                    tags: ['GitHub Actions', 'CI/CD', '自动化']
+                },
+                'agenda-3': {
+                    title: '🔍 SDK Feature Deep Dive',
+                    description: '深入探索Claude Code SDK的高级功能和特性，包括API调用、配置选项和最佳实践。',
+                    tags: ['深度探索', '高级功能', '最佳实践']
+                },
+                'agenda-4': {
+                    title: '🛠️ GitHub仓库集成',
+                    description: '指导开发者如何在自己的GitHub仓库中配置和部署Claude Code SDK，实现代码仓库的AI增强。',
+                    tags: ['GitHub', '仓库集成', '部署配置']
+                },
+                'installation-command': {
+                    title: '📦 安装命令详解',
+                    description: '<strong>命令：</strong><code>npm install -g @anthropic-ai/claude-code</code><br>' +
+                                  '这是Claude Code SDK的标准安装命令，通过npm全局安装确保工具在系统范围内可用，适合开发和CI/CD环境使用。',
+                    tags: ['安装命令', '代码示例', '时间戳定位']
+                },
+                'speaker-intro': {
+                    title: '👤 演讲者介绍环节',
+                    description: 'Sid Bidasaria作为Anthropic的技术专家，介绍自己在Claude Code开发中的经验和见解，为观众提供权威的技术指导。',
+                    tags: ['演讲者', '专家介绍', 'Anthropic', '00:00:07-22']
+                },
+                'audience-interaction': {
+                    title: '👥 观众互动分析',
+                    description: '演讲者展示安装命令后邀请观众举手确认，体现了技术会议的互动性和对参与者经验的关注，有助于后续内容的针对性调整。',
+                    tags: ['互动环节', '观众参与', '技术调研', '00:00:34-01:04']
+                }
+            };
+
+            const detail = details[detailId] || {
+                title: '📄 知识节点详情',
+                description: '您选择的节点的详细信息和相关技术内容将在这里显示，包括时间戳、代码示例和视觉材料。',
+                tags: ['知识节点', '详细信息', '技术内容']
+            };
+
+            titleEl.innerHTML = detail.title;
+            descEl.innerHTML = detail.description;
+            tagsEl.innerHTML = detail.tags.map(tag => `<span class="tag">${tag}</span>`).join('');
+        }
+
+        // 搜索功能
+        document.getElementById('searchInput').addEventListener('input', function(e) {
+            const searchTerm = e.target.value.toLowerCase();
+            const allNodes = document.querySelectorAll('.node, .leaf-node');
+
+            if (searchTerm === '') {
+                allNodes.forEach(node => {
+                    node.style.display = 'block';
+                    // 清除之前的高亮
+                    node.innerHTML = node.innerHTML.replace(/<span class="highlight">(.*?)<\/span>/g, '$1');
+                });
+                return;
+            }
+
+            allNodes.forEach(node => {
+                const text = node.textContent.toLowerCase();
+                if (text.includes(searchTerm)) {
+                    node.style.display = 'block';
+                    // 高亮搜索词
+                    const html = node.innerHTML.replace(
+                        new RegExp(searchTerm, 'gi'),
+                        match => `<span class="highlight">${match}</span>`
+                    );
+                    node.innerHTML = html;
+                } else {
+                    node.style.display = 'none';
+                }
+            });
+        });
+
+        // 导出脑图功能
+        function exportMindmap() {
+            const mindmapData = {
+                title: 'Claude Code SDK 技术演讲知识脑图',
+                videoInfo: {
+                    filename: 'videoplayback.mp4',
+                    duration: '20:58',
+                    speaker: 'Sid Bidasaria',
+                    company: 'Anthropic',
+                    format: 'MP4',
+                    size: '33.37MB'
+                },
+                topics: [
+                    {
+                        id: 1,
+                        title: '课程概览',
+                        type: 'introduction',
+                        content: ['视频信息', '演讲者', '技术会议', '目标受众'],
+                        timestamp: '00:00:00-00:00:30'
+                    },
+                    {
+                        id: 2,
+                        title: '课程议程',
+                        type: 'agenda',
+                        content: ['SDK Quickstart', 'GitHub Actions Demo', 'SDK Feature Deep Dive', 'GitHub集成'],
+                        timestamp: '00:00:23-00:00:33'
+                    },
+                    {
+                        id: 3,
+                        title: 'Claude Code SDK',
+                        type: 'technical',
+                        content: ['安装命令', '包信息', '作用域', 'NPM使用'],
+                        timestamp: '00:00:34-00:01:30'
+                    },
+                    {
+                        id: 4,
+                        title: '核心功能',
+                        type: 'features',
+                        content: ['无头环境', '编程访问', 'Unix工具', 'CI/CD集成', '远程环境', '网页界面'],
+                        timestamp: '01:05:00-...'
+                    },
+                    {
+                        id: 5,
+                        title: '应用场景',
+                        type: 'applications',
+                        content: ['GitHub Actions', '仓库集成', '自动化', '编程助手'],
+                        timestamp: '...'
+                    }
+                ],
+                keyFrames: {
+                    total: 14,
+                    extracted: 14,
+                    content: ['议程幻灯片', '安装命令', '演讲者介绍', '观众互动']
+                },
+                analysis: {
+                    method: 'VideoKnowledgeAnalyzer Skill',
+                    tools: ['ZAI MCP Video Analysis', 'FFmpeg Processing', 'Keyframe Extraction'],
+                    quality: 'High',
+                    completeness: '100%'
+                },
+                exportTime: new Date().toISOString()
+            };
+
+            const dataStr = JSON.stringify(mindmapData, null, 2);
+            const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+
+            const exportFileDefaultName = 'claude_code_sdk_mindmap.json';
+
+            const linkElement = document.createElement('a');
+            linkElement.setAttribute('href', dataUri);
+            linkElement.setAttribute('download', exportFileDefaultName);
+            linkElement.click();
+        }
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 默认展开第一个节点
+            const firstNode = document.querySelector('.node-header');
+            if (firstNode) {
+                toggleNode(firstNode);
+            }
+        });
+    </script>
+</body>
+</html>

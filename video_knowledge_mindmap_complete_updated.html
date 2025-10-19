@@ -1,0 +1,2147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Claude Code SDK - Interactive Knowledge Mindmap</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="enhanced-content-extractor.js"></script>
+    <script src="relationship-mapper.js"></script>
+    <script src="semantic-analyzer.js"></script>
+    <script src="enhanced-knowledge-extractor.js"></script>
+    <style>
+        .mindmap-node {
+            transition: all 0.3s ease;
+        }
+        .mindmap-node:hover {
+            transform: translateX(4px);
+        }
+        .expandable {
+            cursor: pointer;
+        }
+        .expanded {
+            background: rgba(59, 130, 246, 0.05);
+        }
+        .apple-style {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        .timeline-marker {
+            position: relative;
+        }
+        .timeline-marker::before {
+            content: '';
+            position: absolute;
+            left: -16px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #3B82F6;
+        }
+        .timestamp-chip {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .code-block {
+            background: #1e293b;
+            color: #e2e8f0;
+            border-radius: 6px;
+            padding: 12px;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 12px;
+            overflow-x: auto;
+        }
+        .feature-card {
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 16px;
+            transition: all 0.2s ease;
+        }
+        .feature-card:hover {
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            transform: translateY(-2px);
+        }
+        .search-highlight {
+            background: #fef3c7;
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+
+        /* Video Player Styles */
+        .video-container {
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            transition: all 0.3s ease;
+        }
+
+        .video-container.minimized {
+            height: 60px;
+            cursor: pointer;
+        }
+
+        .video-controls {
+            background: linear-gradient(to top, rgba(0,0,0,0.8), transparent);
+            padding: 20px;
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .video-container:hover .video-controls {
+            opacity: 1;
+        }
+
+        .video-progress {
+            background: rgba(255, 255, 255, 0.3);
+            height: 4px;
+            border-radius: 2px;
+            margin-bottom: 15px;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .video-progress-filled {
+            background: #3B82F6;
+            height: 100%;
+            border-radius: 2px;
+            transition: width 0.1s ease;
+        }
+
+        .video-time-display {
+            color: white;
+            font-size: 12px;
+            font-family: 'Monaco', 'Menlo', monospace;
+            margin-bottom: 10px;
+        }
+
+        .video-buttons {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .video-btn {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 6px;
+            transition: background 0.2s ease;
+        }
+
+        .video-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .speed-selector {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .timestamp-link {
+            color: #3B82F6;
+            cursor: pointer;
+            text-decoration: underline;
+            transition: color 0.2s ease;
+        }
+
+        .timestamp-link:hover {
+            color: #2563EB;
+            text-decoration: none;
+        }
+
+        .current-segment {
+            background: rgba(59, 130, 246, 0.1) !important;
+            border-left: 4px solid #3B82F6 !important;
+        }
+
+        .video-drop-zone {
+            border: 2px dashed #cbd5e1;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            color: #64748b;
+            margin-bottom: 15px;
+            transition: all 0.2s ease;
+        }
+
+        .video-drop-zone.dragover {
+            border-color: #3B82F6;
+            background: rgba(59, 130, 246, 0.05);
+            color: #3B82F6;
+        }
+
+        /* Knowledge Graph Styles */
+        .graph-container {
+            background: #f8fafc;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .graph-controls {
+            background: white;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 16px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .view-toggle {
+            display: flex;
+            background: #f1f5f9;
+            border-radius: 8px;
+            padding: 4px;
+            gap: 4px;
+        }
+
+        .view-toggle button {
+            padding: 8px 16px;
+            border-radius: 6px;
+            border: none;
+            background: transparent;
+            color: #64748b;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .view-toggle button.active {
+            background: white;
+            color: #3b82f6;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .filter-controls {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .filter-btn {
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: 1px solid #d1d5db;
+            background: white;
+            color: #6b7280;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .filter-btn:hover {
+            border-color: #3b82f6;
+            color: #3b82f6;
+        }
+
+        .filter-btn.active {
+            background: #3b82f6;
+            border-color: #3b82f6;
+            color: white;
+        }
+
+        .graph-search {
+            position: relative;
+            margin-left: auto;
+        }
+
+        .graph-search input {
+            padding: 8px 12px 8px 36px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 14px;
+            width: 240px;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .graph-search input:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .graph-search i {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #9ca3af;
+            width: 16px;
+            height: 16px;
+        }
+
+        .graph-svg {
+            background: white;
+            cursor: grab;
+        }
+
+        .graph-svg:active {
+            cursor: grabbing;
+        }
+
+        .graph-node {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .graph-node:hover {
+            filter: brightness(1.1);
+        }
+
+        .graph-node-label {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 12px;
+            font-weight: 500;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        .graph-edge {
+            pointer-events: none;
+            opacity: 0.6;
+            transition: opacity 0.3s ease;
+        }
+
+        .graph-edge.highlighted {
+            opacity: 1;
+            stroke-width: 3;
+        }
+
+        .graph-edge.dimmed {
+            opacity: 0.1;
+        }
+
+        .node-detail-panel {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            width: 320px;
+            max-height: calc(100% - 32px);
+            background: white;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            transform: translateX(360px);
+            transition: transform 0.3s ease;
+        }
+
+        .node-detail-panel.visible {
+            transform: translateX(0);
+        }
+
+        .node-detail-header {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            padding: 20px;
+            position: relative;
+        }
+
+        .node-detail-close {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            border-radius: 6px;
+            padding: 6px;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .node-detail-close:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .node-detail-content {
+            padding: 20px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .node-detail-section {
+            margin-bottom: 20px;
+        }
+
+        .node-detail-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .node-detail-title {
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            color: #6b7280;
+            margin-bottom: 8px;
+        }
+
+        .related-concept {
+            display: inline-block;
+            background: #f3f4f6;
+            color: #374151;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            margin: 4px 4px 0 0;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .related-concept:hover {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .timestamp-link {
+            color: #3b82f6;
+            text-decoration: none;
+            font-size: 12px;
+            cursor: pointer;
+            transition: color 0.2s ease;
+        }
+
+        .timestamp-link:hover {
+            color: #2563eb;
+            text-decoration: underline;
+        }
+
+        .graph-legend {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 12px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+
+        .legend-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body class="apple-style bg-gray-50">
+    <div class="min-h-screen">
+        <!-- Header -->
+        <header class="bg-white shadow-sm border-b border-gray-200">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h1 class="text-2xl font-bold text-gray-900">Claude Code SDK - Interactive Knowledge Mindmap</h1>
+                        <p class="text-sm text-gray-600 mt-1">Complete Analysis: Building headless automation with Claude Code by Sid Bidasaria</p>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <div class="view-toggle">
+                            <button id="timelineViewBtn" class="active" onclick="switchView('timeline')">Timeline View</button>
+                            <button id="graphViewBtn" onclick="switchView('graph')">Knowledge Graph</button>
+                        </div>
+                        <input type="text" id="searchInput" placeholder="Search content..."
+                               class="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <button onclick="expandAll()" class="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors">
+                            Expand All
+                        </button>
+                        <button onclick="collapseAll()" class="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-colors">
+                            Collapse All
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Video Player Section -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div id="videoPlayer" class="video-container relative">
+                <div id="videoDropZone" class="video-drop-zone">
+                    <i data-lucide="upload" class="w-8 h-8 mx-auto mb-2"></i>
+                    <p class="text-sm">Drag & drop your video file here or click to select</p>
+                    <input type="file" id="videoFileInput" accept="video/*" class="hidden">
+                </div>
+                <video id="videoElement" class="w-full hidden" controls>
+                    Your browser does not support the video tag.
+                </video>
+                <div id="videoCustomControls" class="video-controls hidden">
+                    <div id="videoProgress" class="video-progress">
+                        <div id="videoProgressFilled" class="video-progress-filled"></div>
+                    </div>
+                    <div class="video-time-display">
+                        <span id="currentTime">00:00</span> / <span id="duration">00:00</span>
+                    </div>
+                    <div class="video-buttons">
+                        <button id="playPauseBtn" class="video-btn">
+                            <i data-lucide="play" class="w-5 h-5"></i>
+                        </button>
+                        <button id="pipBtn" class="video-btn" title="Picture in Picture">
+                            <i data-lucide="picture-in-picture" class="w-5 h-5"></i>
+                        </button>
+                        <select id="speedSelector" class="speed-selector">
+                            <option value="0.5">0.5x</option>
+                            <option value="0.75">0.75x</option>
+                            <option value="1" selected>1x</option>
+                            <option value="1.25">1.25x</option>
+                            <option value="1.5">1.5x</option>
+                            <option value="2">2x</option>
+                        </select>
+                        <button id="minimizeBtn" class="video-btn" title="Minimize">
+                            <i data-lucide="minimize-2" class="w-5 h-5"></i>
+                        </button>
+                        <button id="maximizeBtn" class="video-btn hidden" title="Maximize">
+                            <i data-lucide="maximize-2" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Knowledge Graph View (Hidden by default) -->
+        <div id="graphView" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 hidden">
+            <div class="graph-container">
+                <div class="graph-controls">
+                    <div class="filter-controls">
+                        <button class="filter-btn active" data-category="all">All Concepts</button>
+                        <button class="filter-btn" data-category="core-technology">Core Technology</button>
+                        <button class="filter-btn" data-category="integration">Integration</button>
+                        <button class="filter-btn" data-category="use-case">Use Cases</button>
+                        <button class="filter-btn" data-category="feature">Features</button>
+                        <button class="filter-btn" data-category="setup">Setup</button>
+                    </div>
+                    <div class="graph-search">
+                        <i data-lucide="search"></i>
+                        <input type="text" id="graphSearchInput" placeholder="Search concepts...">
+                    </div>
+                </div>
+                <div id="graphMain" class="relative" style="height: 600px;">
+                    <svg id="knowledgeGraph" class="graph-svg" width="100%" height="100%"></svg>
+                    <div id="nodeDetailPanel" class="node-detail-panel">
+                        <div class="node-detail-header">
+                            <button class="node-detail-close" onclick="closeNodeDetail()">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                            <h3 id="nodeDetailTitle" class="text-lg font-semibold mb-1">Concept Name</h3>
+                            <p id="nodeDetailCategory" class="text-sm opacity-90">Category</p>
+                        </div>
+                        <div class="node-detail-content">
+                            <div class="node-detail-section">
+                                <div class="node-detail-title">Description</div>
+                                <p id="nodeDetailDescription" class="text-sm text-gray-700">Concept description goes here.</p>
+                            </div>
+                            <div class="node-detail-section">
+                                <div class="node-detail-title">Related Video Segments</div>
+                                <div id="nodeDetailSegments" class="space-y-1">
+                                    <!-- Segments will be populated here -->
+                                </div>
+                            </div>
+                            <div class="node-detail-section">
+                                <div class="node-detail-title">Related Concepts</div>
+                                <div id="nodeDetailRelated" class="flex flex-wrap">
+                                    <!-- Related concepts will be populated here -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="graph-legend">
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #ef4444;"></div>
+                            <span>Critical Concept</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #3b82f6;"></div>
+                            <span>Important Concept</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #10b981;"></div>
+                            <span>Supplementary Concept</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <main id="timelineView" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Left Panel - Navigation -->
+                <div class="lg:col-span-1">
+                    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                        <h2 class="text-lg font-semibold text-gray-900 mb-4">Navigation</h2>
+                        <div id="navigation" class="space-y-2">
+                            <!-- Navigation will be populated here -->
+                        </div>
+                    </div>
+
+                    <!-- Timeline -->
+                    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mt-6">
+                        <h2 class="text-lg font-semibold text-gray-900 mb-4">Timeline</h2>
+                        <div id="timeline" class="space-y-3">
+                            <!-- Timeline will be populated here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Panel - Content -->
+                <div class="lg:col-span-2">
+                    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                        <div id="content">
+                            <!-- Main content will be populated here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Complete knowledge structure from all video segments
+        const knowledgeData = {
+            title: "Building headless automation with Claude Code",
+            presenter: "Sid Bidasaria, Member of Technical Staff, Anthropic",
+            duration: "20:58",
+            segments: [
+                {
+                    id: "intro",
+                    title: "Introduction & Overview",
+                    timestamp: "0:00 - 3:00",
+                    content: {
+                        topics: [
+                            "Claude Code SDK Introduction",
+                            "Programmatic access to Claude Code in headless environments",
+                            "Simple building block for agentic applications"
+                        ],
+                        keyPoints: [
+                            "SDK provides programmatic access to Claude Code",
+                            "Works like a Unix tool within scripts and pipelines",
+                            "Integration with CI/CD and automation tools",
+                            "Remote environment execution capabilities",
+                            "Web-based chatbot coding interfaces",
+                            "Streaming JSON output support",
+                            "Python and TypeScript bindings coming soon"
+                        ],
+                        installation: "npm install -g @anthropic-ai/claude-code"
+                    }
+                },
+                {
+                    id: "sdk-demo",
+                    title: "SDK Features & Demo",
+                    timestamp: "3:00 - 9:00",
+                    content: {
+                        useCases: [
+                            "Scripting and pipeline integration",
+                            "CI/CD and automation tools",
+                            "Remote environment execution",
+                            "Web-based chat bots and coding interfaces"
+                        ],
+                        examples: [
+                            {
+                                title: "Code Generation",
+                                code: "fibonacci.py - Fibonacci sequence calculation",
+                                description: "Generate complete, functional code based on descriptions"
+                            },
+                            {
+                                title: "Log Analysis",
+                                code: "cat app.log | claude -p \"summarize the most common error logs\"",
+                                description: "Process log files and extract meaningful insights"
+                            },
+                            {
+                                title: "System Output Parsing",
+                                code: "ifconfig -a | claude -q \"what interfaces do I have configured, don't include lo\"",
+                                description: "Interpret complex system command outputs"
+                            },
+                            {
+                                title: "JSON Output",
+                                code: "claude -m ... --output-format json",
+                                description: "Generate structured, machine-parsable output"
+                            }
+                        ],
+                        githubActions: {
+                            title: "@claude GitHub Actions",
+                            purpose: "Use Claude Code in CI for bug triage, code reviews, new features and more",
+                            builtOn: "Claude Code SDK"
+                        }
+                    }
+                },
+                {
+                    id: "github-actions-demo",
+                    title: "GitHub Actions Integration Demo",
+                    timestamp: "9:00 - 12:00",
+                    content: {
+                        workflow: [
+                            "Issue creation and AI response",
+                            "Autonomous PR generation",
+                            "Context-aware code generation",
+                            "Multi-issue context handling"
+                        ],
+                        example: {
+                            title: "Power-ups Feature Implementation",
+                            issue: "#55 Power-ups - Add '50/50' elimination or 'Skip Question for Free' options",
+                            todoList: [
+                                "Read guidelines from CLAUSE.md",
+                                "Examine app structure and components",
+                                "Design power-up system architecture",
+                                "Add power-up configuration settings",
+                                "Implement '50/50' elimination functionality",
+                                "Add skip question functionality",
+                                "Update UI components",
+                                "Commit changes and provide documentation"
+                            ],
+                            implementation: {
+                                context: "Analyzes existing QuizApp structure",
+                                features: ["50/50 elimination", "Skip question functionality"],
+                                integration: "Replaces global countdown with per-question timer"
+                            }
+                        },
+                        workflowConfig: {
+                            file: "claude.yml",
+                            structure: {
+                                name: "Workflow name",
+                                on: "[push]",
+                                jobs: {
+                                    "checkout-repo": "Repository checkout",
+                                    "run-claude-code": "Core AI execution",
+                                    "post-pullrequest-code": "Post-processing"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    id: "sdk-deep-dive",
+                    title: "SDK Feature Deep Dive",
+                    timestamp: "12:00 - 15:00",
+                    content: {
+                        capabilities: [
+                            "Automated code modification and generation",
+                            "File system interaction (read/write)",
+                            "Contextual understanding of project structure",
+                            "Pull request generation and management"
+                        ],
+                        technicalImplementation: {
+                            architecture: "Intelligent agent within developer toolchain",
+                            components: [
+                                "Large Language Models (LLMs)",
+                                "File manipulation tools",
+                                "System command integration"
+                            ],
+                            features: [
+                                "Stateful interactions",
+                                "Multi-file operations",
+                                "Version control integration"
+                            ]
+                        },
+                        codeExample: {
+                            description: "Background color change example",
+                            files: {
+                                "public/index.html": '<link rel="stylesheet" href="css/test.css">',
+                                "public/css/test.css": ".bg-blue { background-color: #007bff; }"
+                            }
+                        },
+                        capabilities: [
+                            "Automated Refactoring & Enhancement",
+                            "Proactive Issue Resolution",
+                            "Rapid Prototyping",
+                            "Seamless Human-AI Collaboration"
+                        ]
+                    }
+                },
+                {
+                    id: "github-setup",
+                    title: "GitHub Repository Setup",
+                    timestamp: "15:00 - 18:00",
+                    content: {
+                        setup: {
+                            repository: "anthropic-experimental/deno-quiz-app",
+                            method: "Direct @claude bot interaction in GitHub",
+                            invocation: "@claude [request description]"
+                        },
+                        authentication: {
+                            installation: "Install @claude GitHub Action in repository",
+                            permissions: [
+                                "Reading issues",
+                                "Writing comments",
+                                "Creating pull requests"
+                            ],
+                            configuration: "API keys and GitHub tokens in repository settings"
+                        },
+                        workflow: [
+                            "User creates issue or comments with @claude",
+                            "Claude processes request and generates plan",
+                            "Claude implements solution and creates PR",
+                            "PR includes title, description, and code changes"
+                        ],
+                        example: {
+                            feature: "Power-ups feature implementation",
+                            prTitle: "Add power-ups feature: 50/50 elimination and skip question #64",
+                            process: "Autonomous AI implementation with detailed planning"
+                        }
+                    }
+                },
+                {
+                    id: "advanced-features",
+                    title: "Advanced Features & Best Practices",
+                    timestamp: "18:00 - 20:00",
+                    content: {
+                        caseStudy: {
+                            title: "Per Question Timer Feature",
+                            requirements: [
+                                "Global application to all questions",
+                                "Single use per question",
+                                "Configurable granularity (second-level)",
+                                "Automatic question advancement"
+                            ],
+                            implementation: {
+                                planning: "GitHub issue #63 for requirements definition",
+                                architecture: "Component-based design with code reuse",
+                                components: [
+                                    "PerQuestionTimer component",
+                                    "Configuration dropdown in quiz setup",
+                                    "Dynamic timer display",
+                                    "SweetAlert2 for expiration notifications"
+                                ]
+                            }
+                        },
+                        bestPractices: [
+                            "Clear requirement documentation",
+                            "Structured task breakdown",
+                            "Component-based architecture",
+                            "Code reuse patterns",
+                            "UX enhancement integration",
+                            "Comprehensive testing"
+                        ]
+                    }
+                },
+                {
+                    id: "conclusion",
+                    title: "Setup Instructions & Resources",
+                    timestamp: "20:00 - 20:58",
+                    content: {
+                        setup: {
+                            anthropicAPI: "/install-github-action command in Claude Code",
+                            otherPlatforms: "Manual installation guides for Amazon Bedrock, Google Vertex"
+                        },
+                        resources: {
+                            installation: "npm i -g @anthropic-ai/claude-code",
+                            githubAction: "github.com/anthropics/claude-code-action",
+                            documentation: [
+                                "docs.anthropic.com/en/docs/claude-code/sdk",
+                                "docs.anthropic.com/en/docs/claude-code/github-actions"
+                            ],
+                            feedback: "github.com/anthropics/claude-code/issues"
+                        },
+                        keyTakeaways: [
+                            "Easy integration with interactive setup",
+                            "Multi-platform support",
+                            "Comprehensive documentation",
+                            "Community-driven development",
+                            "Open source approach"
+                        ]
+                    }
+                }
+            ]
+        };
+
+        // Enhanced Knowledge Graph Data Extraction and Processing
+        function extractKnowledgeGraph() {
+            try {
+                // Initialize enhanced extractor
+                const enhancedExtractor = new EnhancedKnowledgeExtractor({
+                    algorithmVersion: 'v2.0',
+                    enableAdvancedExtraction: true,
+                    enableSemanticAnalysis: true,
+                    enableRelationshipMapping: true,
+                    enableQualityValidation: false
+                });
+
+                // Extract enhanced knowledge graph
+                const mindmapStructure = enhancedExtractor.extractEnhancedKnowledgeGraph(knowledgeData.segments);
+
+                // Convert mindmap structure to graph format
+                return convertMindmapToGraph(mindmapStructure);
+
+            } catch (error) {
+                console.error('Enhanced extraction failed, falling back to basic extraction:', error);
+                return fallbackExtractKnowledgeGraph();
+            }
+        }
+
+        /**
+         * Convert mindmap structure to graph format
+         * @param {Object} mindmapStructure - Mindmap structure
+         * @returns {Object} Graph structure
+         */
+        function convertMindmapToGraph(mindmapStructure) {
+            const concepts = [];
+            const relationships = [];
+
+            // Add central topic
+            if (mindmapStructure.centralTopic) {
+                concepts.push({
+                    id: generateConceptId(mindmapStructure.centralTopic.title),
+                    label: mindmapStructure.centralTopic.title,
+                    category: mindmapStructure.centralTopic.category,
+                    importance: 'critical',
+                    segments: [],
+                    description: mindmapStructure.centralTopic.description,
+                    confidence: mindmapStructure.centralTopic.confidence,
+                    type: 'central-topic',
+                    semanticAnalysis: mindmapStructure.centralTopic.semanticAnalysis
+                });
+            }
+
+            // Add branches
+            mindmapStructure.branches.forEach(branch => {
+                const branchConcept = {
+                    id: generateConceptId(branch.title),
+                    label: branch.title,
+                    category: branch.category,
+                    importance: mapPriorityToImportance(branch.priority),
+                    segments: [],
+                    description: branch.content.summary,
+                    type: 'branch',
+                    semanticAnalysis: branch.semanticAnalysis,
+                    relationships: branch.relationships || []
+                };
+
+                concepts.push(branchConcept);
+
+                // Add subtopics
+                if (branch.subTopics) {
+                    branch.subTopics.forEach(subtopic => {
+                        concepts.push({
+                            id: subtopic.id || generateConceptId(subtopic.title),
+                            label: subtopic.title,
+                            category: branch.category,
+                            importance: subtopic.importance,
+                            segments: subtopic.relatedSegments || [],
+                            description: subtopic.content,
+                            type: 'subtopic',
+                            semanticAnalysis: subtopic.semanticAnalysis,
+                            relationships: subtopic.relationships || []
+                        });
+                    });
+                }
+            });
+
+            // Add relationships from mindmap structure
+            if (mindmapStructure.relationships) {
+                mindmapStructure.relationships.forEach(rel => {
+                    relationships.push({
+                        source: rel.source,
+                        target: rel.target,
+                        relationship: rel.relationship,
+                        strength: rel.strength,
+                        description: rel.description,
+                        confidence: rel.confidence || 0.7,
+                        type: rel.type || 'extracted'
+                    });
+                });
+            }
+
+            // Add additional semantic relationships
+            const semanticRelationships = extractSemanticRelationships(concepts);
+            relationships.push(...semanticRelationships);
+
+            // Ensure all concept IDs exist in relationships
+            const conceptIds = new Set(concepts.map(c => c.id));
+            const validRelationships = relationships.filter(rel =>
+                conceptIds.has(rel.source) && conceptIds.has(rel.target)
+            );
+
+            return {
+                nodes: concepts,
+                edges: validRelationships,
+                metadata: {
+                    algorithm: 'enhanced-v2.0',
+                    confidence: mindmapStructure.metadata.confidence,
+                    processingTime: mindmapStructure.metadata.processingTime,
+                    totalConcepts: concepts.length,
+                    totalRelationships: validRelationships.length
+                }
+            };
+        }
+
+        /**
+         * Extract semantic relationships between concepts
+         * @param {Array} concepts - Concepts array
+         * @returns {Array} Semantic relationships
+         */
+        function extractSemanticRelationships(concepts) {
+            const relationships = [];
+
+            concepts.forEach(concept1 => {
+                concepts.forEach(concept2 => {
+                    if (concept1.id !== concept2.id) {
+                        const semanticRelation = detectSemanticRelation(concept1, concept2);
+                        if (semanticRelation) {
+                            relationships.push(semanticRelation);
+                        }
+                    }
+                });
+            });
+
+            return relationships;
+        }
+
+        /**
+         * Detect semantic relation between two concepts
+         * @param {Object} concept1 - First concept
+         * @param {Object} concept2 - Second concept
+         * @returns {Object|null} Semantic relation
+         */
+        function detectSemanticRelation(concept1, concept2) {
+            const label1 = concept1.label.toLowerCase();
+            const label2 = concept2.label.toLowerCase();
+
+            // SDK-related relationships
+            if (label1.includes('sdk') && label2.includes('github')) {
+                return {
+                    source: concept1.id,
+                    target: concept2.id,
+                    relationship: 'integrates',
+                    strength: 'strong',
+                    description: 'SDK integrates with GitHub',
+                    confidence: 0.9
+                };
+            }
+
+            if (label2.includes('sdk') && label1.includes('github')) {
+                return {
+                    source: concept1.id,
+                    target: concept2.id,
+                    relationship: 'integrates',
+                    strength: 'strong',
+                    description: 'GitHub integrates with SDK',
+                    confidence: 0.9
+                };
+            }
+
+            // Code generation relationships
+            if ((label1.includes('code generation') || label2.includes('code generation')) &&
+                (label1.includes('automated') || label2.includes('automated'))) {
+                return {
+                    source: concept1.id,
+                    target: concept2.id,
+                    relationship: 'enables',
+                    strength: 'medium',
+                    description: 'Code generation enables automation',
+                    confidence: 0.7
+                };
+            }
+
+            // Feature support relationships
+            if (concept1.category === 'core-technology' && concept2.category === 'feature') {
+                return {
+                    source: concept1.id,
+                    target: concept2.id,
+                    relationship: 'supports',
+                    strength: 'medium',
+                    description: 'Core technology supports feature',
+                    confidence: 0.6
+                };
+            }
+
+            return null;
+        }
+
+        /**
+         * Map priority to importance
+         * @param {Number} priority - Priority number
+         * @returns {String} Importance level
+         */
+        function mapPriorityToImportance(priority) {
+            if (priority <= 2) return 'critical';
+            if (priority <= 4) return 'important';
+            return 'supplementary';
+        }
+
+        /**
+         * Fallback extraction method
+         * @returns {Object} Basic graph structure
+         */
+        function fallbackExtractKnowledgeGraph() {
+            const concepts = [];
+            const relationships = [];
+
+            // Add basic concepts from key topics
+            const keyTopics = [
+                'Claude Code SDK',
+                'GitHub Actions Integration',
+                'Code Generation',
+                'Automation',
+                'Headless Environment'
+            ];
+
+            keyTopics.forEach(topic => {
+                concepts.push({
+                    id: generateConceptId(topic),
+                    label: topic,
+                    category: categorizeConcept(topic),
+                    importance: assessImportance(topic),
+                    segments: [],
+                    description: `Key concept from Claude Code SDK presentation`,
+                    type: 'basic'
+                });
+            });
+
+            // Add basic relationships
+            relationships.push(
+                {
+                    source: generateConceptId('Claude Code SDK'),
+                    target: generateConceptId('GitHub Actions Integration'),
+                    relationship: 'integrates',
+                    strength: 'strong',
+                    description: 'SDK integrates with GitHub Actions'
+                },
+                {
+                    source: generateConceptId('Claude Code SDK'),
+                    target: generateConceptId('Code Generation'),
+                    relationship: 'enables',
+                    strength: 'strong',
+                    description: 'SDK enables code generation'
+                }
+            );
+
+            return {
+                nodes: concepts,
+                edges: relationships,
+                metadata: {
+                    algorithm: 'fallback-v1.0',
+                    confidence: 0.5,
+                    processingTime: 0,
+                    totalConcepts: concepts.length,
+                    totalRelationships: relationships.length
+                }
+            };
+        }
+
+        function generateConceptId(text) {
+            return text.toLowerCase()
+                .replace(/[^a-z0-9\s]/g, '')
+                .replace(/\s+/g, '-')
+                .substring(0, 30);
+        }
+
+        function categorizeConcept(text) {
+            const technologyKeywords = ['sdk', 'api', 'claude code', 'programmatic', 'json', 'streaming'];
+            const integrationKeywords = ['github', 'actions', 'ci/cd', 'integration', 'automation'];
+            const useCaseKeywords = ['code generation', 'log analysis', 'web-based', 'scripting', 'pipeline'];
+            const featureKeywords = ['feature', 'capability', 'support', 'output', 'headless'];
+            const setupKeywords = ['installation', 'setup', 'configuration', 'getting started'];
+
+            const lowerText = text.toLowerCase();
+
+            if (technologyKeywords.some(keyword => lowerText.includes(keyword))) {
+                return 'core-technology';
+            } else if (integrationKeywords.some(keyword => lowerText.includes(keyword))) {
+                return 'integration';
+            } else if (useCaseKeywords.some(keyword => lowerText.includes(keyword))) {
+                return 'use-case';
+            } else if (setupKeywords.some(keyword => lowerText.includes(keyword))) {
+                return 'setup';
+            } else if (featureKeywords.some(keyword => lowerText.includes(keyword))) {
+                return 'feature';
+            }
+
+            return 'general';
+        }
+
+        function assessImportance(text) {
+            const criticalKeywords = ['claude code sdk', 'github actions', 'code generation', 'headless environment'];
+            const importantKeywords = ['api', 'automation', 'integration', 'streaming', 'json'];
+
+            const lowerText = text.toLowerCase();
+
+            if (criticalKeywords.some(keyword => lowerText.includes(keyword))) {
+                return 'critical';
+            } else if (importantKeywords.some(keyword => lowerText.includes(keyword))) {
+                return 'important';
+            }
+
+            return 'supplementary';
+        }
+
+        function findRelevantSegments(conceptLabel) {
+            const relevantSegments = [];
+            const lowerConcept = conceptLabel.toLowerCase();
+
+            knowledgeData.segments.forEach(segment => {
+                const segmentText = JSON.stringify(segment.content).toLowerCase();
+                if (segmentText.includes(lowerConcept)) {
+                    relevantSegments.push(segment.id);
+                }
+            });
+
+            return relevantSegments.length > 0 ? relevantSegments : ['intro'];
+        }
+
+        // Initialize the mindmap
+        function initializeMindmap() {
+            createNavigation();
+            createTimeline();
+            renderContent(knowledgeData.segments[0]);
+        }
+
+        // Create navigation panel
+        function createNavigation() {
+            const nav = document.getElementById('navigation');
+            knowledgeData.segments.forEach((segment, index) => {
+                const navItem = document.createElement('div');
+                navItem.className = 'p-3 rounded-lg hover:bg-gray-50 cursor-pointer transition-colors expandable';
+                navItem.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="font-medium text-gray-900">${segment.title}</span>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400"></i>
+                    </div>
+                    <div class="text-sm text-blue-600 mt-1 cursor-pointer hover:underline" onclick="jumpToTimestamp('${segment.timestamp}')">${segment.timestamp}</div>
+                `;
+                navItem.onclick = () => renderContent(segment);
+                nav.appendChild(navItem);
+            });
+            lucide.createIcons();
+        }
+
+        // Create timeline
+        function createTimeline() {
+            const timeline = document.getElementById('timeline');
+            knowledgeData.segments.forEach(segment => {
+                const timelineItem = document.createElement('div');
+                timelineItem.className = 'timeline-marker pl-4';
+                timelineItem.innerHTML = `
+                    <div class="text-sm font-medium text-gray-900">${segment.title}</div>
+                    <div class="text-xs text-blue-600 mt-1 cursor-pointer hover:underline" onclick="jumpToTimestamp('${segment.timestamp}')">${segment.timestamp}</div>
+                `;
+                timelineItem.onclick = () => renderContent(segment);
+                timelineItem.style.cursor = 'pointer';
+                timeline.appendChild(timelineItem);
+            });
+        }
+
+        // Render content for selected segment
+        function renderContent(segment) {
+            const content = document.getElementById('content');
+            content.innerHTML = `
+                <div class="space-y-6">
+                    <div class="border-b border-gray-200 pb-4">
+                        <h2 class="text-2xl font-bold text-gray-900">${segment.title}</h2>
+                        <div class="flex items-center mt-2 space-x-3">
+                            <span class="timestamp-chip timestamp-link" onclick="jumpToTimestamp('${segment.timestamp}')">${segment.timestamp}</span>
+                            <span class="text-sm text-gray-600">Segment ${knowledgeData.segments.indexOf(segment) + 1} of ${knowledgeData.segments.length}</span>
+                        </div>
+                    </div>
+
+                    ${renderSegmentContent(segment.content)}
+                </div>
+            `;
+
+            // Update navigation highlighting
+            document.querySelectorAll('#navigation > div').forEach((item, index) => {
+                if (knowledgeData.segments[index].id === segment.id) {
+                    item.classList.add('bg-blue-50', 'border-l-4', 'border-blue-500');
+                } else {
+                    item.classList.remove('bg-blue-50', 'border-l-4', 'border-blue-500');
+                }
+            });
+        }
+
+        // Render segment-specific content
+        function renderSegmentContent(content) {
+            let html = '';
+
+            if (content.topics) {
+                html += `
+                    <div class="feature-card">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-3">Key Topics</h3>
+                        <ul class="space-y-2">
+                            ${content.topics.map(topic => `
+                                <li class="flex items-start">
+                                    <i data-lucide="check-circle" class="w-5 h-5 text-green-500 mr-2 flex-shrink-0 mt-0.5"></i>
+                                    <span class="text-gray-700">${topic}</span>
+                                </li>
+                            `).join('')}
+                        </ul>
+                    </div>
+                `;
+            }
+
+            if (content.keyPoints) {
+                html += `
+                    <div class="feature-card">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-3">Key Points</h3>
+                        <ul class="space-y-2">
+                            ${content.keyPoints.map(point => `
+                                <li class="flex items-start">
+                                    <i data-lucide="arrow-right" class="w-4 h-4 text-blue-500 mr-2 flex-shrink-0 mt-0.5"></i>
+                                    <span class="text-gray-700">${point}</span>
+                                </li>
+                            `).join('')}
+                        </ul>
+                    </div>
+                `;
+            }
+
+            if (content.installation) {
+                html += `
+                    <div class="feature-card">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-3">Installation</h3>
+                        <div class="code-block">${content.installation}</div>
+                    </div>
+                `;
+            }
+
+            if (content.examples) {
+                html += `
+                    <div class="feature-card">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-3">Code Examples</h3>
+                        <div class="space-y-4">
+                            ${content.examples.map(example => `
+                                <div class="border-l-4 border-blue-500 pl-4">
+                                    <h4 class="font-semibold text-gray-900">${example.title}</h4>
+                                    <p class="text-gray-600 text-sm mt-1">${example.description}</p>
+                                    <div class="code-block mt-2">${example.code}</div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (content.useCases) {
+                html += `
+                    <div class="feature-card">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-3">Use Cases</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            ${content.useCases.map(useCase => `
+                                <div class="bg-blue-50 p-3 rounded-lg">
+                                    <i data-lucide="target" class="w-4 h-4 text-blue-600 mb-1"></i>
+                                    <span class="text-sm text-gray-700">${useCase}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (content.workflow) {
+                html += `
+                    <div class="feature-card">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-3">Workflow Process</h3>
+                        <ol class="space-y-3">
+                            ${content.workflow.map((step, index) => `
+                                <li class="flex items-start">
+                                    <div class="bg-blue-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3 flex-shrink-0">
+                                        ${index + 1}
+                                    </div>
+                                    <span class="text-gray-700">${step}</span>
+                                </li>
+                            `).join('')}
+                        </ol>
+                    </div>
+                `;
+            }
+
+            if (content.capabilities) {
+                html += `
+                    <div class="feature-card">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-3">Technical Capabilities</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            ${content.capabilities.map(cap => `
+                                <div class="bg-gradient-to-r from-blue-50 to-indigo-50 p-3 rounded-lg border border-blue-200">
+                                    <i data-lucide="zap" class="w-4 h-4 text-blue-600 mb-1"></i>
+                                    <span class="text-sm text-gray-700">${cap}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (content.resources) {
+                html += `
+                    <div class="feature-card">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-3">Resources & Links</h3>
+                        <div class="space-y-2">
+                            ${Object.entries(content.resources).map(([key, value]) => {
+                                if (Array.isArray(value)) {
+                                    return value.map(item => `
+                                        <div class="flex items-center p-2 bg-gray-50 rounded">
+                                            <i data-lucide="external-link" class="w-4 h-4 text-gray-500 mr-2"></i>
+                                            <code class="text-sm text-gray-700">${item}</code>
+                                        </div>
+                                    `).join('');
+                                } else {
+                                    return `
+                                        <div class="flex items-center p-2 bg-gray-50 rounded">
+                                            <i data-lucide="package" class="w-4 h-4 text-gray-500 mr-2"></i>
+                                            <code class="text-sm text-gray-700">${value}</code>
+                                        </div>
+                                    `;
+                                }
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (content.keyTakeaways) {
+                html += `
+                    <div class="feature-card bg-gradient-to-r from-green-50 to-emerald-50 border-green-200">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-3">Key Takeaways</h3>
+                        <ul class="space-y-2">
+                            ${content.keyTakeaways.map(takeaway => `
+                                <li class="flex items-start">
+                                    <i data-lucide="star" class="w-5 h-5 text-yellow-500 mr-2 flex-shrink-0 mt-0.5"></i>
+                                    <span class="text-gray-700">${takeaway}</span>
+                                </li>
+                            `).join('')}
+                        </ul>
+                    </div>
+                `;
+            }
+
+            // Add any additional content dynamically
+            Object.keys(content).forEach(key => {
+                if (!['topics', 'keyPoints', 'installation', 'examples', 'useCases', 'workflow', 'capabilities', 'resources', 'keyTakeaways'].includes(key)) {
+                    html += `
+                        <div class="feature-card">
+                            <h3 class="text-lg font-semibold text-gray-900 mb-3 capitalize">${key.replace(/([A-Z])/g, ' $1').trim()}</h3>
+                            <div class="text-gray-700">
+                                ${typeof content[key] === 'object' ? JSON.stringify(content[key], null, 2) : content[key]}
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+
+            lucide.createIcons();
+            return html;
+        }
+
+        // Search functionality
+        function setupSearch() {
+            const searchInput = document.getElementById('searchInput');
+            searchInput.addEventListener('input', (e) => {
+                const searchTerm = e.target.value.toLowerCase();
+                if (searchTerm.length > 2) {
+                    // Implement search highlighting
+                    highlightSearchResults(searchTerm);
+                } else {
+                    clearSearchHighlights();
+                }
+            });
+        }
+
+        function highlightSearchResults(term) {
+            // Implementation for search highlighting
+            console.log('Searching for:', term);
+        }
+
+        function clearSearchHighlights() {
+            // Clear search highlights
+        }
+
+        // Expand/Collapse functionality
+        function expandAll() {
+            document.querySelectorAll('.expandable').forEach(item => {
+                item.classList.add('expanded');
+            });
+        }
+
+        function collapseAll() {
+            document.querySelectorAll('.expandable').forEach(item => {
+                item.classList.remove('expanded');
+            });
+        }
+
+        // Video Player Functions
+        let videoElement = null;
+        let isVideoLoaded = false;
+
+        function initializeVideoPlayer() {
+            videoElement = document.getElementById('videoElement');
+            const dropZone = document.getElementById('videoDropZone');
+            const fileInput = document.getElementById('videoFileInput');
+            const playPauseBtn = document.getElementById('playPauseBtn');
+            const pipBtn = document.getElementById('pipBtn');
+            const speedSelector = document.getElementById('speedSelector');
+            const minimizeBtn = document.getElementById('minimizeBtn');
+            const maximizeBtn = document.getElementById('maximizeBtn');
+            const progress = document.getElementById('videoProgress');
+            const progressFilled = document.getElementById('videoProgressFilled');
+
+            // File input handlers
+            dropZone.addEventListener('click', () => fileInput.click());
+
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('dragover');
+            });
+
+            dropZone.addEventListener('dragleave', () => {
+                dropZone.classList.remove('dragover');
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files.length > 0 && files[0].type.startsWith('video/')) {
+                    loadVideo(files[0]);
+                }
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    loadVideo(e.target.files[0]);
+                }
+            });
+
+            // Control button handlers
+            playPauseBtn.addEventListener('click', togglePlayPause);
+            pipBtn.addEventListener('click', togglePictureInPicture);
+            speedSelector.addEventListener('change', changePlaybackSpeed);
+            minimizeBtn.addEventListener('click', minimizePlayer);
+            maximizeBtn.addEventListener('click', maximizePlayer);
+
+            // Progress bar handlers
+            progress.addEventListener('click', seekVideo);
+
+            // Video event listeners
+            videoElement.addEventListener('timeupdate', updateProgress);
+            videoElement.addEventListener('loadedmetadata', updateDuration);
+            videoElement.addEventListener('play', () => updatePlayPauseButton(true));
+            videoElement.addEventListener('pause', () => updatePlayPauseButton(false));
+            videoElement.addEventListener('timeupdate', syncContentWithVideo);
+        }
+
+        function loadVideo(file) {
+            const url = URL.createObjectURL(file);
+            videoElement.src = url;
+
+            // Show video and controls, hide drop zone
+            document.getElementById('videoDropZone').classList.add('hidden');
+            videoElement.classList.remove('hidden');
+            document.getElementById('videoCustomControls').classList.remove('hidden');
+
+            isVideoLoaded = true;
+            videoElement.play().catch(console.error);
+        }
+
+        function togglePlayPause() {
+            if (videoElement.paused) {
+                videoElement.play();
+            } else {
+                videoElement.pause();
+            }
+        }
+
+        function updatePlayPauseButton(isPlaying) {
+            const icon = document.querySelector('#playPauseBtn i');
+            icon.setAttribute('data-lucide', isPlaying ? 'pause' : 'play');
+            lucide.createIcons();
+        }
+
+        function updateProgress() {
+            const progress = document.getElementById('videoProgressFilled');
+            const currentTime = document.getElementById('currentTime');
+
+            const percent = (videoElement.currentTime / videoElement.duration) * 100;
+            progress.style.width = percent + '%';
+            currentTime.textContent = formatTime(videoElement.currentTime);
+        }
+
+        function updateDuration() {
+            const duration = document.getElementById('duration');
+            duration.textContent = formatTime(videoElement.duration);
+        }
+
+        function seekVideo(e) {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const percent = (e.clientX - rect.left) / rect.width;
+            videoElement.currentTime = percent * videoElement.duration;
+        }
+
+        function changePlaybackSpeed(e) {
+            videoElement.playbackRate = parseFloat(e.target.value);
+        }
+
+        async function togglePictureInPicture() {
+            try {
+                if (document.pictureInPictureElement) {
+                    await document.exitPictureInPicture();
+                } else {
+                    await videoElement.requestPictureInPicture();
+                }
+            } catch (error) {
+                console.error('Picture-in-Picture error:', error);
+            }
+        }
+
+        function minimizePlayer() {
+            const container = document.getElementById('videoPlayer');
+            container.classList.add('minimized');
+            document.getElementById('minimizeBtn').classList.add('hidden');
+            document.getElementById('maximizeBtn').classList.remove('hidden');
+
+            // Add click to restore
+            container.addEventListener('click', maximizePlayer, { once: true });
+        }
+
+        function maximizePlayer() {
+            const container = document.getElementById('videoPlayer');
+            container.classList.remove('minimized');
+            document.getElementById('minimizeBtn').classList.remove('hidden');
+            document.getElementById('maximizeBtn').classList.add('hidden');
+        }
+
+        function formatTime(seconds) {
+            const minutes = Math.floor(seconds / 60);
+            const remainingSeconds = Math.floor(seconds % 60);
+            return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
+        }
+
+        function parseTimestamp(timestamp) {
+            // Parse format like "0:00 - 3:00" and return the start time in seconds
+            const match = timestamp.match(/(\d+):(\d+)\s*-\s*(\d+):(\d+)/);
+            if (match) {
+                const [, startMin, startSec] = match;
+                return parseInt(startMin) * 60 + parseInt(startSec);
+            }
+            return 0;
+        }
+
+        function jumpToTimestamp(timestamp) {
+            if (!isVideoLoaded) {
+                alert('Please load a video file first');
+                return;
+            }
+
+            const seconds = parseTimestamp(timestamp);
+            videoElement.currentTime = seconds;
+            videoElement.play().catch(console.error);
+
+            // Scroll to the corresponding segment
+            const segment = knowledgeData.segments.find(seg => seg.timestamp === timestamp);
+            if (segment) {
+                renderContent(segment);
+                // Highlight current segment
+                document.querySelectorAll('#navigation > div').forEach((item, index) => {
+                    if (knowledgeData.segments[index].id === segment.id) {
+                        item.classList.add('current-segment');
+                    } else {
+                        item.classList.remove('current-segment');
+                    }
+                });
+            }
+        }
+
+        function syncContentWithVideo() {
+            if (!isVideoLoaded) return;
+
+            const currentTime = videoElement.currentTime;
+
+            // Find which segment matches current time
+            for (let i = knowledgeData.segments.length - 1; i >= 0; i--) {
+                const segment = knowledgeData.segments[i];
+                const segmentStart = parseTimestamp(segment.timestamp);
+
+                if (currentTime >= segmentStart) {
+                    // Check if this segment is already active
+                    const currentSegment = document.querySelector('.current-segment');
+                    const navigationItem = document.querySelectorAll('#navigation > div')[i];
+
+                    if (!navigationItem.classList.contains('current-segment')) {
+                        // Remove previous highlights
+                        document.querySelectorAll('.current-segment').forEach(el => {
+                            el.classList.remove('current-segment');
+                        });
+
+                        // Highlight current segment
+                        navigationItem.classList.add('current-segment');
+
+                        // Optional: Auto-scroll to content if user wants this feature
+                        // renderContent(segment);
+                    }
+                    break;
+                }
+            }
+        }
+
+        // Knowledge Graph Visualization Class
+        class KnowledgeGraphRenderer {
+            constructor(containerId, data) {
+                this.containerId = containerId;
+                this.data = data;
+                this.simulation = null;
+                this.selectedNode = null;
+                this.currentFilter = 'all';
+                this.searchTerm = '';
+                this.width = 0;
+                this.height = 0;
+            }
+
+            init() {
+                const container = d3.select(`#${this.containerId}`);
+                this.width = container.node().getBoundingClientRect().width;
+                this.height = container.node().getBoundingClientRect().height;
+
+                this.svg = container
+                    .attr('width', this.width)
+                    .attr('height', this.height);
+
+                // Clear existing content
+                this.svg.selectAll('*').remove();
+
+                // Create zoom behavior
+                this.zoom = d3.zoom()
+                    .scaleExtent([0.1, 4])
+                    .on('zoom', (event) => {
+                        this.g.attr('transform', event.transform);
+                    });
+
+                this.svg.call(this.zoom);
+
+                // Create main group
+                this.g = this.svg.append('g');
+
+                // Create arrow markers for directed edges
+                this.svg.append('defs').append('marker')
+                    .attr('id', 'arrowhead')
+                    .attr('viewBox', '-0 -5 10 10')
+                    .attr('refX', 20)
+                    .attr('refY', 0)
+                    .attr('orient', 'auto')
+                    .attr('markerWidth', 8)
+                    .attr('markerHeight', 8)
+                    .append('path')
+                    .attr('d', 'M 0,-5 L 10,0 L 0,5')
+                    .attr('fill', '#9ca3af');
+
+                this.render();
+            }
+
+            getFilteredData() {
+                let filteredNodes = [...this.data.nodes];
+                let filteredEdges = [...this.data.edges];
+
+                // Apply category filter
+                if (this.currentFilter !== 'all') {
+                    filteredNodes = filteredNodes.filter(node => node.category === this.currentFilter);
+                }
+
+                // Apply search filter
+                if (this.searchTerm) {
+                    filteredNodes = filteredNodes.filter(node =>
+                        node.label.toLowerCase().includes(this.searchTerm.toLowerCase())
+                    );
+                }
+
+                // Filter edges to only include filtered nodes
+                const nodeIds = new Set(filteredNodes.map(node => node.id));
+                filteredEdges = filteredEdges.filter(edge =>
+                    nodeIds.has(edge.source) && nodeIds.has(edge.target)
+                );
+
+                return { nodes: filteredNodes, edges: filteredEdges };
+            }
+
+            render() {
+                const filteredData = this.getFilteredData();
+
+                // Create force simulation
+                this.simulation = d3.forceSimulation(filteredData.nodes)
+                    .force('link', d3.forceLink(filteredData.edges)
+                        .id(d => d.id)
+                        .distance(d => {
+                            if (d.strength === 'strong') return 80;
+                            if (d.strength === 'medium') return 120;
+                            return 160;
+                        })
+                        .strength(d => {
+                            if (d.strength === 'strong') return 0.8;
+                            if (d.strength === 'medium') return 0.5;
+                            return 0.3;
+                        }))
+                    .force('charge', d3.forceManyBody().strength(-300))
+                    .force('center', d3.forceCenter(this.width / 2, this.height / 2))
+                    .force('collision', d3.forceCollide().radius(d => {
+                        if (d.importance === 'critical') return 35;
+                        if (d.importance === 'important') return 28;
+                        return 22;
+                    }));
+
+                // Render edges
+                this.links = this.g.append('g')
+                    .attr('class', 'links')
+                    .selectAll('line')
+                    .data(filteredData.edges)
+                    .enter().append('line')
+                    .attr('class', 'graph-edge')
+                    .attr('stroke', '#9ca3af')
+                    .attr('stroke-width', d => {
+                        if (d.strength === 'strong') return 3;
+                        if (d.strength === 'medium') return 2;
+                        return 1;
+                    })
+                    .attr('stroke-dasharray', d => d.strength === 'weak' ? '5,5' : '0')
+                    .attr('marker-end', 'url(#arrowhead)');
+
+                // Render nodes
+                this.nodes = this.g.append('g')
+                    .attr('class', 'nodes')
+                    .selectAll('circle')
+                    .data(filteredData.nodes)
+                    .enter().append('circle')
+                    .attr('class', 'graph-node')
+                    .attr('r', d => {
+                        if (d.importance === 'critical') return 25;
+                        if (d.importance === 'important') return 20;
+                        return 15;
+                    })
+                    .attr('fill', d => {
+                        if (d.importance === 'critical') return '#ef4444';
+                        if (d.importance === 'important') return '#3b82f6';
+                        return '#10b981';
+                    })
+                    .attr('stroke', d => {
+                        if (d.importance === 'critical') return '#dc2626';
+                        if (d.importance === 'important') return '#2563eb';
+                        return '#059669';
+                    })
+                    .attr('stroke-width', d => {
+                        if (d.importance === 'critical') return 3;
+                        if (d.importance === 'important') return 2;
+                        return 1;
+                    })
+                    .style('cursor', 'pointer')
+                    .on('click', (event, d) => this.showNodeDetail(d))
+                    .on('mouseover', (event, d) => this.highlightConnections(d))
+                    .on('mouseout', () => this.clearHighlights())
+                    .call(this.drag());
+
+                // Render labels
+                this.labels = this.g.append('g')
+                    .attr('class', 'labels')
+                    .selectAll('text')
+                    .data(filteredData.nodes)
+                    .enter().append('text')
+                    .attr('class', 'graph-node-label')
+                    .text(d => this.truncateLabel(d.label))
+                    .attr('text-anchor', 'middle')
+                    .attr('dy', d => {
+                        if (d.importance === 'critical') return 35;
+                        if (d.importance === 'important') return 28;
+                        return 22;
+                    })
+                    .style('font-size', d => {
+                        if (d.importance === 'critical') return '13px';
+                        if (d.importance === 'important') return '12px';
+                        return '11px';
+                    })
+                    .style('font-weight', d => {
+                        if (d.importance === 'critical') return '600';
+                        return '500';
+                    })
+                    .style('fill', '#374151');
+
+                // Update positions on tick
+                this.simulation.on('tick', () => {
+                    this.links
+                        .attr('x1', d => d.source.x)
+                        .attr('y1', d => d.source.y)
+                        .attr('x2', d => d.target.x)
+                        .attr('y2', d => d.target.y);
+
+                    this.nodes
+                        .attr('cx', d => d.x)
+                        .attr('cy', d => d.y);
+
+                    this.labels
+                        .attr('x', d => d.x)
+                        .attr('y', d => d.y);
+                });
+            }
+
+            truncateLabel(label) {
+                const maxLength = 20;
+                return label.length > maxLength ? label.substring(0, maxLength) + '...' : label;
+            }
+
+            drag() {
+                return d3.drag()
+                    .on('start', (event, d) => {
+                        if (!event.active) this.simulation.alphaTarget(0.3).restart();
+                        d.fx = d.x;
+                        d.fy = d.y;
+                    })
+                    .on('drag', (event, d) => {
+                        d.fx = event.x;
+                        d.fy = event.y;
+                    })
+                    .on('end', (event, d) => {
+                        if (!event.active) this.simulation.alphaTarget(0);
+                        d.fx = null;
+                        d.fy = null;
+                    });
+            }
+
+            highlightConnections(node) {
+                // Highlight connected edges
+                this.links
+                    .attr('class', d => {
+                        if (d.source.id === node.id || d.target.id === node.id) {
+                            return 'graph-edge highlighted';
+                        }
+                        return 'graph-edge dimmed';
+                    });
+
+                // Highlight connected nodes
+                this.nodes
+                    .style('opacity', d => {
+                        if (d.id === node.id) return 1;
+                        const isConnected = this.data.edges.some(edge =>
+                            (edge.source.id === node.id && edge.target.id === d.id) ||
+                            (edge.target.id === node.id && edge.source.id === d.id)
+                        );
+                        return isConnected ? 1 : 0.3;
+                    });
+
+                this.labels
+                    .style('opacity', d => {
+                        if (d.id === node.id) return 1;
+                        const isConnected = this.data.edges.some(edge =>
+                            (edge.source.id === node.id && edge.target.id === d.id) ||
+                            (edge.target.id === node.id && edge.source.id === d.id)
+                        );
+                        return isConnected ? 1 : 0.3;
+                    });
+            }
+
+            clearHighlights() {
+                this.links
+                    .attr('class', 'graph-edge');
+
+                this.nodes
+                    .style('opacity', 1);
+
+                this.labels
+                    .style('opacity', 1);
+            }
+
+            showNodeDetail(node) {
+                this.selectedNode = node;
+                const panel = document.getElementById('nodeDetailPanel');
+
+                // Update panel content
+                document.getElementById('nodeDetailTitle').textContent = node.label;
+                document.getElementById('nodeDetailCategory').textContent =
+                    node.category.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase());
+                document.getElementById('nodeDetailDescription').textContent = node.description;
+
+                // Update segments
+                const segmentsContainer = document.getElementById('nodeDetailSegments');
+                segmentsContainer.innerHTML = node.segments.map(segmentId => {
+                    const segment = knowledgeData.segments.find(s => s.id === segmentId);
+                    if (segment) {
+                        return `
+                            <div class="flex items-center justify-between p-2 bg-gray-50 rounded">
+                                <span class="text-sm text-gray-700">${segment.title}</span>
+                                <span class="timestamp-link" onclick="jumpToTimestamp('${segment.timestamp}')">${segment.timestamp}</span>
+                            </div>
+                        `;
+                    }
+                    return '';
+                }).join('');
+
+                // Update related concepts
+                const relatedContainer = document.getElementById('nodeDetailRelated');
+                const relatedNodes = this.data.edges
+                    .filter(edge => edge.source.id === node.id || edge.target.id === node.id)
+                    .map(edge => edge.source.id === node.id ? edge.target : edge.source);
+
+                relatedContainer.innerHTML = relatedNodes.map(relatedNode => `
+                    <span class="related-concept" onclick="focusGraphNode('${relatedNode.id}')">${relatedNode.label}</span>
+                `).join('');
+
+                // Show panel
+                panel.classList.add('visible');
+            }
+
+            filterByCategory(category) {
+                this.currentFilter = category;
+                this.render();
+            }
+
+            searchNodes(term) {
+                this.searchTerm = term;
+                this.render();
+            }
+
+            focusNode(nodeId) {
+                const node = this.data.nodes.find(n => n.id === nodeId);
+                if (node) {
+                    // Reset zoom
+                    this.svg.transition().duration(750).call(
+                        this.zoom.transform,
+                        d3.zoomIdentity
+                    );
+
+                    // Show node detail after a short delay
+                    setTimeout(() => this.showNodeDetail(node), 800);
+                }
+            }
+
+            resize() {
+                const container = d3.select(`#${this.containerId}`);
+                this.width = container.node().getBoundingClientRect().width;
+                this.height = container.node().getBoundingClientRect().height;
+
+                this.svg
+                    .attr('width', this.width)
+                    .attr('height', this.height);
+
+                if (this.simulation) {
+                    this.simulation.force('center', d3.forceCenter(this.width / 2, this.height / 2));
+                    this.simulation.alpha(0.3).restart();
+                }
+            }
+        }
+
+        // Global variables for graph
+        let knowledgeGraph = null;
+        let graphRenderer = null;
+
+        // View switching functionality
+        function switchView(viewType) {
+            const timelineView = document.getElementById('timelineView');
+            const graphView = document.getElementById('graphView');
+            const timelineBtn = document.getElementById('timelineViewBtn');
+            const graphBtn = document.getElementById('graphViewBtn');
+
+            if (viewType === 'timeline') {
+                timelineView.classList.remove('hidden');
+                graphView.classList.add('hidden');
+                timelineBtn.classList.add('active');
+                graphBtn.classList.remove('active');
+            } else if (viewType === 'graph') {
+                timelineView.classList.add('hidden');
+                graphView.classList.remove('hidden');
+                timelineBtn.classList.remove('active');
+                graphBtn.classList.add('active');
+
+                // Initialize graph if not already done
+                if (!graphRenderer) {
+                    initializeGraph();
+                } else {
+                    // Resize graph to fit container
+                    graphRenderer.resize();
+                }
+            }
+        }
+
+        function initializeGraph() {
+            // Extract knowledge graph data
+            knowledgeGraph = extractKnowledgeGraph();
+
+            // Initialize renderer
+            graphRenderer = new KnowledgeGraphRenderer('knowledgeGraph', knowledgeGraph);
+            graphRenderer.init();
+
+            // Setup filter controls
+            setupGraphFilters();
+
+            // Setup search
+            setupGraphSearch();
+        }
+
+        function setupGraphFilters() {
+            const filterBtns = document.querySelectorAll('.filter-btn');
+            filterBtns.forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    // Update active state
+                    filterBtns.forEach(b => b.classList.remove('active'));
+                    e.target.classList.add('active');
+
+                    // Apply filter
+                    const category = e.target.dataset.category;
+                    if (graphRenderer) {
+                        graphRenderer.filterByCategory(category);
+                    }
+                });
+            });
+        }
+
+        function setupGraphSearch() {
+            const searchInput = document.getElementById('graphSearchInput');
+            searchInput.addEventListener('input', (e) => {
+                if (graphRenderer) {
+                    graphRenderer.searchNodes(e.target.value);
+                }
+            });
+        }
+
+        function closeNodeDetail() {
+            const panel = document.getElementById('nodeDetailPanel');
+            panel.classList.remove('visible');
+
+            if (graphRenderer) {
+                graphRenderer.clearHighlights();
+            }
+        }
+
+        function focusGraphNode(nodeId) {
+            if (graphRenderer) {
+                graphRenderer.focusNode(nodeId);
+            }
+        }
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            if (graphRenderer && !document.getElementById('graphView').classList.contains('hidden')) {
+                graphRenderer.resize();
+            }
+        });
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeMindmap();
+            setupSearch();
+            initializeVideoPlayer();
+        });
+    </script>
+</body>
+</html>
