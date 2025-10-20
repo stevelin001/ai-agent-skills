@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "Read(//Users/bluesky/Downloads/**)",
+      "Read(//Users/bluesky/**)",
+      "mcp__rube__RUBE_SEARCH_TOOLS"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

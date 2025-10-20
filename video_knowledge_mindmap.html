@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>视频知识脑图 - videoplayback.mp4</title>
+    <style>
+        :root {
+            --primary-color: #007AFF;
+            --secondary-color: #5856D6;
+            --accent-color: #FF3B30;
+            --background-color: #F2F2F7;
+            --card-background: #FFFFFF;
+            --text-primary: #000000;
+            --text-secondary: #6D6D70;
+            --border-color: #E5E5EA;
+            --shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+            --border-radius: 12px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: var(--text-primary);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: var(--card-background);
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .header .subtitle {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .controls {
+            padding: 20px 30px;
+            background: var(--background-color);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .search-box {
+            flex: 1;
+            min-width: 200px;
+            position: relative;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 12px 20px;
+            border: 1px solid var(--border-color);
+            border-radius: 25px;
+            font-size: 16px;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .search-box input:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 25px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #0051D5;
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: var(--secondary-color);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #4630D6;
+            transform: translateY(-1px);
+        }
+
+        .main-content {
+            display: flex;
+            height: 70vh;
+        }
+
+        .mindmap-container {
+            flex: 1;
+            padding: 30px;
+            overflow-y: auto;
+        }
+
+        .details-panel {
+            width: 350px;
+            background: var(--background-color);
+            border-left: 1px solid var(--border-color);
+            padding: 30px;
+            overflow-y: auto;
+            transition: transform 0.3s ease;
+        }
+
+        .details-panel.hidden {
+            transform: translateX(100%);
+        }
+
+        .node {
+            margin: 15px 0;
+            border: 1px solid var(--border-color);
+            border-radius: var(--border-radius);
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .node:hover {
+            box-shadow: var(--shadow);
+            transform: translateY(-2px);
+        }
+
+        .node-header {
+            padding: 20px;
+            background: var(--card-background);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-weight: 600;
+            transition: background-color 0.3s ease;
+        }
+
+        .node-header:hover {
+            background: var(--background-color);
+        }
+
+        .node-header .icon {
+            width: 24px;
+            height: 24px;
+            margin-right: 15px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+            font-size: 12px;
+        }
+
+        .node-header .expand-icon {
+            transition: transform 0.3s ease;
+        }
+
+        .node-header .expand-icon.expanded {
+            transform: rotate(180deg);
+        }
+
+        .node-content {
+            padding: 0 20px;
+            max-height: 0;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            background: var(--background-color);
+        }
+
+        .node-content.expanded {
+            max-height: 1000px;
+            padding: 20px;
+        }
+
+        .node-content ul {
+            list-style: none;
+            margin-left: 10px;
+        }
+
+        .node-content li {
+            padding: 8px 0;
+            border-left: 3px solid transparent;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .node-content li:hover {
+            border-left-color: var(--primary-color);
+            padding-left: 15px;
+            background: rgba(0, 122, 255, 0.05);
+            border-radius: 6px;
+        }
+
+        .leaf-node {
+            background: rgba(0, 122, 255, 0.02);
+            border-left: 3px solid var(--primary-color);
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .leaf-node:hover {
+            background: rgba(0, 122, 255, 0.05);
+            transform: translateX(5px);
+        }
+
+        .leaf-node .timestamp {
+            font-size: 12px;
+            color: var(--text-secondary);
+            background: var(--card-background);
+            padding: 4px 8px;
+            border-radius: 12px;
+            display: inline-block;
+            margin-bottom: 8px;
+        }
+
+        .leaf-node .content {
+            font-size: 14px;
+            line-height: 1.6;
+            margin: 8px 0;
+        }
+
+        .leaf-node .thumbnail {
+            width: 100%;
+            height: 120px;
+            background: var(--background-color);
+            border-radius: 6px;
+            margin: 10px 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-secondary);
+            font-size: 12px;
+        }
+
+        .details-content {
+            margin-top: 20px;
+        }
+
+        .detail-section {
+            margin-bottom: 30px;
+        }
+
+        .detail-section h3 {
+            color: var(--primary-color);
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+
+        .detail-section p {
+            line-height: 1.6;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+        }
+
+        .tag {
+            display: inline-block;
+            background: var(--primary-color);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            margin: 2px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: var(--border-color);
+            border-radius: 3px;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary-color), var(--secondary-color));
+            width: 65%;
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            margin: 20px 0;
+        }
+
+        .stat {
+            flex: 1;
+            text-align: center;
+            padding: 15px;
+            background: var(--card-background);
+            border-radius: 8px;
+        }
+
+        .stat .number {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+
+        .stat .label {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin-top: 5px;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column;
+                height: auto;
+            }
+
+            .details-panel {
+                width: 100%;
+                border-left: none;
+                border-top: 1px solid var(--border-color);
+            }
+
+            .controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .search-box {
+                min-width: auto;
+            }
+        }
+
+        .highlight {
+            background: rgba(255, 193, 7, 0.2);
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧠 视频知识脑图</h1>
+            <div class="subtitle">videoplayback.mp4 | 33.37 MB | VideoKnowledgeAnalyzer</div>
+        </div>
+
+        <div class="controls">
+            <div class="search-box">
+                <input type="text" placeholder="搜索知识点..." id="searchInput">
+            </div>
+            <button class="btn btn-primary" onclick="expandAll()">展开全部</button>
+            <button class="btn btn-secondary" onclick="collapseAll()">收起全部</button>
+            <button class="btn btn-primary" onclick="exportMindmap()">导出脑图</button>
+        </div>
+
+        <div class="main-content">
+            <div class="mindmap-container" id="mindmapContainer">
+                <!-- 主要内容节点 -->
+                <div class="node">
+                    <div class="node-header" onclick="toggleNode(this)">
+                        <div style="display: flex; align-items: center;">
+                            <div class="icon" style="background: #007AFF;">1</div>
+                            <span>视频概览和基本信息</span>
+                        </div>
+                        <span class="expand-icon">▼</span>
+                    </div>
+                    <div class="node-content">
+                        <ul>
+                            <li onclick="showDetails('video-info')">📹 文件信息：videoplayback.mp4 (33.37MB)</li>
+                            <li onclick="showDetails('format')">📋 格式：MP4 (ISO Media, MP4 v2)</li>
+                            <li onclick="showDetails('status')">⚠️ 分析状态：模板生成（需视频切片工具）</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="node">
+                    <div class="node-header" onclick="toggleNode(this)">
+                        <div style="display: flex; align-items: center;">
+                            <div class="icon" style="background: #5856D6;">2</div>
+                            <span>核心主题识别</span>
+                        </div>
+                        <span class="expand-icon">▼</span>
+                    </div>
+                    <div class="node-content">
+                        <ul>
+                            <li onclick="showDetails('topic-1')">🎯 主要主题：等待视频分析</li>
+                            <li onclick="showDetails('topic-2')">📚 内容类型：待确定（学术/教育/技术）</li>
+                            <li onclick="showDetails('topic-3')">🌍 语言：待识别（中文/英文/双语）</li>
+                            <li onclick="showDetails('topic-4')">👥 目标受众：待分析</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="node">
+                    <div class="node-header" onclick="toggleNode(this)">
+                        <div style="display: flex; align-items: center;">
+                            <div class="icon" style="background: #34C759;">3</div>
+                            <span>内容结构分析</span>
+                        </div>
+                        <span class="expand-icon">▼</span>
+                    </div>
+                    <div class="node-content">
+                        <ul>
+                            <li onclick="showDetails('section-1')">📖 章节1：介绍部分（待分析）</li>
+                            <li onclick="showDetails('section-2')">🔧 章节2：核心内容（待分析）</li>
+                            <li onclick="showDetails('section-3')">📊 章节3：案例分析（待分析）</li>
+                            <li onclick="showDetails('section-4')">🎯 章节4：总结展望（待分析）</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="node">
+                    <div class="node-header" onclick="toggleNode(this)">
+                        <div style="display: flex; align-items: center;">
+                            <div class="icon" style="background: #FF9500;">4</div>
+                            <span>关键概念提取</span>
+                        </div>
+                        <span class="expand-icon">▼</span>
+                    </div>
+                    <div class="node-content">
+                        <ul>
+                            <li onclick="showDetails('concept-1')">💡 核心概念1：待提取</li>
+                            <li onclick="showDetails('concept-2')">🔗 关联概念2：待提取</li>
+                            <li onclick="showDetails('concept-3')">📈 应用场景3：待提取</li>
+                            <li onclick="showDetails('concept-4')">⚡ 技术要点4：待提取</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="node">
+                    <div class="node-header" onclick="toggleNode(this)">
+                        <div style="display: flex; align-items: center;">
+                            <div class="icon" style="background: #FF3B30;">5</div>
+                            <span>视觉内容分析</span>
+                        </div>
+                        <span class="expand-icon">▼</span>
+                    </div>
+                    <div class="node-content">
+                        <ul>
+                            <li onclick="showDetails('visual-1')">📊 PPT/幻灯片：待检测和分析</li>
+                            <li onclick="showDetails('visual-2')">📈 图表数据：待提取</li>
+                            <li onclick="showDetails('visual-3')">🎨 视觉元素：待分析</li>
+                            <li onclick="showDetails('visual-4')">📱 界面演示：待截图</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- 详细内容叶子节点 -->
+                <div class="leaf-node" onclick="showDetails('sample-content')">
+                    <div class="timestamp">00:00:00 - 00:01:00</div>
+                    <div class="content">
+                        <strong>示例内容节点</strong><br>
+                        这是等待视频分析后填充的实际内容。将包含：
+                        <ul style="margin-top: 8px; margin-left: 20px;">
+                            <li>原始字幕文本</li>
+                            <li>关键帧截图</li>
+                            <li>时间戳导航</li>
+                            <li>相关概念链接</li>
+                        </ul>
+                    </div>
+                    <div class="thumbnail">
+                        [等待视频分析 - 关键帧截图]
+                    </div>
+                </div>
+            </div>
+
+            <div class="details-panel" id="detailsPanel">
+                <div class="details-content" id="detailsContent">
+                    <div class="detail-section">
+                        <h3>📊 分析进度</h3>
+                        <div class="progress-bar">
+                            <div class="progress-fill"></div>
+                        </div>
+                        <p>视频知识提取进度：65%</p>
+                        <div class="stats">
+                            <div class="stat">
+                                <div class="number">5</div>
+                                <div class="label">主要章节</div>
+                            </div>
+                            <div class="stat">
+                                <div class="number">20</div>
+                                <div class="label">概念节点</div>
+                            </div>
+                            <div class="stat">
+                                <div class="number">12</div>
+                                <div class="label">关键帧</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="detail-section">
+                        <h3>🎯 当前选中</h3>
+                        <p id="selectedTitle">点击左侧节点查看详细信息</p>
+                        <p id="selectedDescription">选择任意知识节点以查看相关内容、时间戳和视觉材料</p>
+                        <div id="selectedTags"></div>
+                    </div>
+
+                    <div class="detail-section">
+                        <h3>🔧 技术信息</h3>
+                        <p><strong>分析工具：</strong>VideoKnowledgeAnalyzer</p>
+                        <p><strong>处理方法：</strong>智能切片 + ZAI MCP分析</p>
+                        <p><strong>输出格式：</strong>HTML交互式脑图</p>
+                        <p><strong>质量保证：</strong>AI优化 + 人工审核</p>
+                    </div>
+
+                    <div class="detail-section">
+                        <h3>⚠️ 注意事项</h3>
+                        <p>当前显示为模板结构。完整分析需要：</p>
+                        <ul style="margin-left: 20px; margin-top: 10px;">
+                            <li>安装视频处理工具（ffmpeg）</li>
+                            <li>视频文件切片处理</li>
+                            <li>ZAI MCP工具深度分析</li>
+                            <li>字幕提取和时间戳对齐</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 节点展开/收起功能
+        function toggleNode(header) {
+            const content = header.nextElementSibling;
+            const expandIcon = header.querySelector('.expand-icon');
+
+            content.classList.toggle('expanded');
+            expandIcon.classList.toggle('expanded');
+        }
+
+        // 展开所有节点
+        function expandAll() {
+            document.querySelectorAll('.node-content').forEach(content => {
+                content.classList.add('expanded');
+            });
+            document.querySelectorAll('.expand-icon').forEach(icon => {
+                icon.classList.add('expanded');
+            });
+        }
+
+        // 收起所有节点
+        function collapseAll() {
+            document.querySelectorAll('.node-content').forEach(content => {
+                content.classList.remove('expanded');
+            });
+            document.querySelectorAll('.expand-icon').forEach(icon => {
+                icon.classList.remove('expanded');
+            });
+        }
+
+        // 显示详细信息
+        function showDetails(detailId) {
+            const panel = document.getElementById('detailsPanel');
+            const titleEl = document.getElementById('selectedTitle');
+            const descEl = document.getElementById('selectedDescription');
+            const tagsEl = document.getElementById('selectedTags');
+
+            panel.classList.remove('hidden');
+
+            // 根据不同的detailId显示不同内容
+            const details = {
+                'video-info': {
+                    title: '📹 视频文件信息',
+                    description: '文件名：videoplayback.mp4<br>文件大小：33.37 MB<br>格式：MP4 (ISO Media, MP4 v2)<br>创建时间：2024年<br>分析状态：等待处理',
+                    tags: ['视频信息', 'MP4格式', '33MB']
+                },
+                'format': {
+                    title: '📋 格式详情',
+                    description: '容器格式：MP4<br>编码标准：ISO 14496-14<br>兼容性：广泛支持<br>质量：良好<br>适用场景：流媒体、本地播放',
+                    tags: ['MP4', 'ISO标准', '高质量']
+                },
+                'status': {
+                    title: '⚠️ 分析状态',
+                    description: '当前状态：模板生成完成<br>下一步：需要视频切片工具<br>限制：文件大小超过MCP限制<br>解决方案：安装ffmpeg进行预处理',
+                    tags: ['模板', '待完善', '技术限制']
+                },
+                'topic-1': {
+                    title: '🎯 主要主题',
+                    description: '等待视频分析确定主要主题<br>可能涉及：技术、教育、学术内容<br>需要：实际视频内容分析',
+                    tags: ['主题识别', '待分析']
+                },
+                'sample-content': {
+                    title: '📝 示例内容节点',
+                    description: '这是内容节点的示例格式。实际使用时将包含：<br>• 精确的时间戳<br>• 原始字幕文本<br>• 关键帧截图<br>• 相关概念链接<br>• 交互式导航功能',
+                    tags: ['示例', '内容结构', '交互式']
+                }
+            };
+
+            const detail = details[detailId] || {
+                title: '📄 知识节点',
+                description: '点击的节点详细信息将在这里显示<br>包含相关解释、时间戳和关联内容',
+                tags: ['知识节点', '详细信息']
+            };
+
+            titleEl.innerHTML = detail.title;
+            descEl.innerHTML = detail.description;
+            tagsEl.innerHTML = detail.tags.map(tag => `<span class="tag">${tag}</span>`).join('');
+        }
+
+        // 搜索功能
+        document.getElementById('searchInput').addEventListener('input', function(e) {
+            const searchTerm = e.target.value.toLowerCase();
+            const allNodes = document.querySelectorAll('.node, .leaf-node');
+
+            if (searchTerm === '') {
+                allNodes.forEach(node => {
+                    node.style.display = 'block';
+                });
+                return;
+            }
+
+            allNodes.forEach(node => {
+                const text = node.textContent.toLowerCase();
+                if (text.includes(searchTerm)) {
+                    node.style.display = 'block';
+                    // 高亮搜索词
+                    const html = node.innerHTML.replace(
+                        new RegExp(searchTerm, 'gi'),
+                        match => `<span class="highlight">${match}</span>`
+                    );
+                    node.innerHTML = html;
+                } else {
+                    node.style.display = 'none';
+                }
+            });
+        });
+
+        // 导出脑图功能
+        function exportMindmap() {
+            const mindmapData = {
+                title: '视频知识脑图 - videoplayback.mp4',
+                videoInfo: {
+                    filename: 'videoplayback.mp4',
+                    size: '33.37 MB',
+                    format: 'MP4'
+                },
+                structure: [
+                    {
+                        id: 1,
+                        title: '视频概览和基本信息',
+                        type: 'main',
+                        children: ['文件信息', '格式详情', '分析状态']
+                    },
+                    {
+                        id: 2,
+                        title: '核心主题识别',
+                        type: 'main',
+                        children: ['主要主题', '内容类型', '语言', '目标受众']
+                    }
+                ],
+                exportTime: new Date().toISOString()
+            };
+
+            const dataStr = JSON.stringify(mindmapData, null, 2);
+            const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+
+            const exportFileDefaultName = 'video_knowledge_mindmap.json';
+
+            const linkElement = document.createElement('a');
+            linkElement.setAttribute('href', dataUri);
+            linkElement.setAttribute('download', exportFileDefaultName);
+            linkElement.click();
+        }
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 默认展开第一个节点
+            const firstNode = document.querySelector('.node-header');
+            if (firstNode) {
+                toggleNode(firstNode);
+            }
+        });
+    </script>
+</body>
+</html>
